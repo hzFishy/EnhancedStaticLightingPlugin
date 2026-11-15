@@ -1,0 +1,28 @@
+﻿{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "EnhancedStaticLighting",
+	"Description": "UE5 plugin that adds editor features for the static lighting system. Works with CPU Lightmass and GPU Lightmass. ",
+	"Category": "Other",
+	"CreatedBy": "hzfishy",
+	"CreatedByURL": "https://hzfishy.fr",
+	"DocsURL": "",
+	"MarketplaceURL": "",
+	"CanContainContent": true,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "EnhancedStaticLighting",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "EditorEnhancedStaticLighting",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		}
+	]
+}
