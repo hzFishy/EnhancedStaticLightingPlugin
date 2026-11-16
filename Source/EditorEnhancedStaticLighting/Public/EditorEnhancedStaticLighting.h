@@ -9,4 +9,13 @@ class FEditorEnhancedStaticLightingModule : public IModuleInterface
 public:
     virtual void StartupModule() override;
     virtual void ShutdownModule() override;
+    
+protected:
+    void RegisterTabSpawner();
+    
+    TSharedRef<FExtender> OnExtendLevelEditorBuildMenu(const TSharedRef<FUICommandList> CommandList);
+    
+    void CreateBuildMenu(FMenuBuilder& Builder);
+    
+    TSharedRef<SDockTab> SpawnDashboardTab(const FSpawnTabArgs& Args);
 };

@@ -11,17 +11,24 @@ public class EditorEnhancedStaticLighting : ModuleRules
         PublicDependencyModuleNames.AddRange(
             new string[]
             {
-                "Core", "EditorSubsystem"
+                // Core Engine
+                "Core", 
+                // Editor
+                "EditorSubsystem"
             }
         );
         
         PrivateDependencyModuleNames.AddRange(
             new string[]
             {
+                // Core Engine
                 "CoreUObject", "Engine",
+                // UI
                 "Slate", "SlateCore",
-                "UnrealEd",
-                "ToolWidgets", "ToolMenus", "WorkspaceMenuStructure"
+                // Inputs
+                "InputCore",
+                // Editor
+                "UnrealEd", "ToolWidgets", "ToolMenus", "WorkspaceMenuStructure"
             }
         );
     }

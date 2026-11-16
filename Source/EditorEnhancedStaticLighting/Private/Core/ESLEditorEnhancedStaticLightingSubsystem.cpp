@@ -10,11 +10,6 @@
 #include "Engine/MapBuildDataRegistry.h"
 
 
-namespace ESL::Editor
-{
-	inline FName DashboardName = "ESLDashboard";
-}
-
 	
 	/*----------------------------------------------------------------------------
 		Defaults
@@ -27,22 +22,6 @@ void UESLEditorEnhancedStaticLightingSubsystem::Initialize(FSubsystemCollectionB
 	Super::Initialize(Collection);
 	
 	
-	FGlobalTabmanager::Get()->RegisterNomadTabSpawner(
-		ESL::Editor::DashboardName, 
-		FOnSpawnTab::CreateLambda([this] (const FSpawnTabArgs& Args)
-		{
-			return SNew(SDockTab)
-				.TabRole(ETabRole::NomadTab)
-				[
-					SAssignNew(DashboardWidget, SESLEditorEnhancedStaticLightingDashboard)
-				];
-		}))
-		.SetDisplayName(INVTEXT("Enhanced Static Lighting Dashbaord"))
-		.SetTooltipText(INVTEXT("Open the Enhanced Static Lighting Dashbaord"))
-		.SetGroup(WorkspaceMenu::GetMenuStructure().GetToolsCategory())
-		.SetIcon(FSlateIcon(FAppStyle::GetAppStyleSetName(), "Level.LightingScenarioIcon16x")
-	);
-	
 	// listen for level loads
 	OnMapLoadHandle = FEditorDelegates::OnMapLoad.AddUObject(this, &ThisClass::OnMapLoad);
 	OnMapOpenedHandle = FEditorDelegates::OnMapOpened.AddUObject(this, &ThisClass::OnMapOpened);
@@ -51,15 +30,13 @@ void UESLEditorEnhancedStaticLightingSubsystem::Initialize(FSubsystemCollectionB
 	// listen for light invalidation
 	OnEndObjectMovementHandle = GEditor->OnEndObjectMovement().AddUObject(this, &ThisClass::OnEndObjectMovement);
 	
-	// FEditorDelegates::OnLightingBuildFailed
-	// FEditorDelegates::OnLightingBuildSucceeded
+	OnLightingBuildFailedHandle = FEditorDelegates::OnLightingBuildFailed.AddUObject(this, &ThisClass::OnLightingBuildFailed);
+	OnLightingBuildSucceededHandle = FEditorDelegates::OnLightingBuildSucceeded.AddUObject(this, &ThisClass::OnLightingBuildSucceeded);
 }
 
 void UESLEditorEnhancedStaticLightingSubsystem::Deinitialize()
 {
 	Super::Deinitialize();
-	
-	FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(ESL::Editor::DashboardName);
 	
 	CurrentWorld.Reset();
 	
@@ -72,12 +49,39 @@ void UESLEditorEnhancedStaticLightingSubsystem::Deinitialize()
 	}
 	
 	GEditor->OnEndObjectMovement().Remove(OnEndObjectMovementHandle);
+	
+	FEditorDelegates::OnLightingBuildFailed.Remove(OnLightingBuildFailedHandle);
+	FEditorDelegates::OnLightingBuildSucceeded.Remove(OnLightingBuildSucceededHandle);
 }
 
 	
 	/*----------------------------------------------------------------------------
 		Core
 	----------------------------------------------------------------------------*/
+bool UESLEditorEnhancedStaticLightingSubsystem::DoesLevelHaveLightingBakedData(const ULevel* Level)
+{
+	check(IsValid(Level))
+	return IsValid(Level->MapBuildData.Get()) && Level->MapBuildData->IsLightingValid(CurrentWorld->GetFeatureLevel());
+}
+
+bool UESLEditorEnhancedStaticLightingSubsystem::DoesAnyLevelHaveLightingBakedDataInCurrentWorld()
+{
+	UWorld* World = CurrentWorld.Get();
+	for (int32 LevelIndex = 0; LevelIndex < World->GetNumLevels(); ++LevelIndex)
+	{
+		auto* Level = World->GetLevel(LevelIndex);
+		if (IsValid(Level))
+		{
+			if (IsValid(Level->MapBuildData.Get()) && Level->MapBuildData->IsLightingValid(CurrentWorld->GetFeatureLevel()))
+			{
+				return true;
+			}
+		}
+	}
+	
+	return false;
+}
+
 void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllLevelsLightingBakedData()
 {
 	UWorld* World = CurrentWorld.Get();
@@ -96,6 +100,8 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllLevelsLightingBaked
 			}
 		}
 	}
+	
+	OnInvalidatedDataDelegate.Broadcast();
 }
 
 void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllVisibleLevelsLightingBakedData()
@@ -137,6 +143,8 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllVisibleLevelsLighti
 			}
 		}
 	}
+	
+	OnInvalidatedDataDelegate.Broadcast();
 }
 
 void UESLEditorEnhancedStaticLightingSubsystem::InvalidateSpecificLevelsLightingBakedData(const TArray<ULevel*>& Levels)
@@ -152,8 +160,7 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateSpecificLevelsLighting
 		
 		if (IsValid(Level))
 		{
-			// Do not touch invisible, normal levels and levels that aren't in the list
-			if (!Level->bIsVisible && !Level->bIsLightingScenario && !Levels.Contains(Level))
+			if (!Levels.Contains(Level))
 			{
 				GatherBuildDataResourcesToKeep(Level, LightingScenario, BuildDataResourcesToKeep);
 			}
@@ -165,9 +172,7 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateSpecificLevelsLighting
 		auto* Level = World->GetLevel(LevelIndex);
 		if (IsValid(Level))
 		{
-			// Invalidate static lighting for normal visible levels, and the current lighting scenario as well as levels in the list
-			// Since the current lighting scenario can contain build data for invisible normal levels, use BuildDataResourcesToKeep
-			if (Level->bIsVisible && (!Level->bIsLightingScenario || Level == LightingScenario) && Levels.Contains(Level))
+			if (Levels.Contains(Level) && (!Level->bIsLightingScenario || Level == LightingScenario))
 			{
 				Level->ReleaseRenderingResources();
 
@@ -178,6 +183,8 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateSpecificLevelsLighting
 			}
 		}
 	}
+	
+	OnInvalidatedDataDelegate.Broadcast();
 }
 
 UWorld* UESLEditorEnhancedStaticLightingSubsystem::GetCurrentWorld() const
@@ -244,6 +251,7 @@ void UESLEditorEnhancedStaticLightingSubsystem::OnMapLoad(const FString& String,
 	if (IsValid(World))
 	{
 		World->RemoveOnActorSpawnedHandler(OnActorSpawnedHandle);
+		OnWorldUnloadDelegate.Broadcast(World);
 	}
 }
 
@@ -257,6 +265,7 @@ void UESLEditorEnhancedStaticLightingSubsystem::OnMapOpened(const FString& Filen
 	{
 		CurrentWorld = World;
 		OnActorSpawnedHandle = World->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ThisClass::OnActorSpawned));
+		OnLoadedWorldChangedDelegate.Broadcast(World);
 	}
 }
 
@@ -285,4 +294,14 @@ void UESLEditorEnhancedStaticLightingSubsystem::OnEndObjectMovement(UObject& Obj
 			//LightComponent->InvalidateLightingCache();
 		}
 	}
+}
+
+void UESLEditorEnhancedStaticLightingSubsystem::OnLightingBuildFailed()
+{
+	OnLightingBuildEndedDelegate.Broadcast();
+}
+
+void UESLEditorEnhancedStaticLightingSubsystem::OnLightingBuildSucceeded()
+{
+	OnLightingBuildEndedDelegate.Broadcast();
 }
