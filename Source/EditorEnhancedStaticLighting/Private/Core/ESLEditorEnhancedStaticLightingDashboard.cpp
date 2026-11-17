@@ -7,7 +7,9 @@
 #include "Core/ESLEditorUtils.h"
 #include "Engine/Font.h"
 #include "Engine/MapBuildDataRegistry.h"
+#include "Framework/Notifications/NotificationManager.h"
 #include "Widgets/Layout/SWrapBox.h"
+#include "Widgets/Notifications/SNotificationList.h"
 
 
 namespace ESL::Editor
@@ -32,7 +34,8 @@ SESLEditorEnhancedStaticLightingDashboard::~SESLEditorEnhancedStaticLightingDash
 	StaticLightingSubsystem->OnLoadedWorldChangedDelegate.Remove(OnLoadedWorldChangedHandle);
 	StaticLightingSubsystem->OnWorldUnloadDelegate.Remove(OnWorldUnloadHandle);
 	StaticLightingSubsystem->OnInvalidatedDataDelegate.Remove(OnInvalidatedDataHandle);
-	StaticLightingSubsystem->OnLightingBuildEndedDelegate.Remove(OnLightingBuildEndedHandle);
+	StaticLightingSubsystem->OnCPULightingBuildEndedDelegate.Remove(OnCPULightingBuildEndedHandle);
+	StaticLightingSubsystem->OnGPULightingBuildEndedDelegate.Remove(OnGPULightingBuildEndedHandle);
 	StaticLightingSubsystem = nullptr;
 }
 
@@ -43,7 +46,8 @@ void SESLEditorEnhancedStaticLightingDashboard::Construct(const FArguments& InAr
 	OnLoadedWorldChangedHandle = StaticLightingSubsystem->OnLoadedWorldChangedDelegate.AddRaw(this, &ThisClass::OnLoadedWorldChanged);
 	OnWorldUnloadHandle = StaticLightingSubsystem->OnWorldUnloadDelegate.AddRaw(this, &ThisClass::OnWorldUnload);
 	OnInvalidatedDataHandle = StaticLightingSubsystem->OnInvalidatedDataDelegate.AddRaw(this, &ThisClass::OnInvalidatedLevelBakedData);
-	OnLightingBuildEndedHandle = StaticLightingSubsystem->OnLightingBuildEndedDelegate.AddRaw(this, &ThisClass::OnLightingBuildEnded);
+	OnCPULightingBuildEndedHandle = StaticLightingSubsystem->OnCPULightingBuildEndedDelegate.AddRaw(this, &ThisClass::OnCPULightingBuildEnded);
+	OnGPULightingBuildEndedHandle = StaticLightingSubsystem->OnGPULightingBuildEndedDelegate.AddRaw(this, &ThisClass::OnGPULightingBuildEnded);
 	
 	// tab manager layout
 	{
@@ -113,6 +117,12 @@ void SESLEditorEnhancedStaticLightingDashboard::Construct(const FArguments& InAr
 						.Font(FSlateFontInfo(GEditor->GetLargeFont(), 20))
 				]
 			+SVerticalBox::Slot()
+				.AutoHeight()
+				[
+					SNew(SImage)
+						.DesiredSizeOverride(FVector2D(10, 3))
+				]
+			+SVerticalBox::Slot()
 				.FillHeight(1)
 				.Padding(FMargin(5))
 				[
@@ -171,7 +181,7 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateInvalida
 					.HAlign(HAlign_Left)
 					[
 						SNew(SNegativeActionButton)
-							.Text(INVTEXT("Invalidate all levels"))
+							.Text(INVTEXT("Invalidate lighting for all levels"))
 							.ActionButtonStyle(EActionButtonStyle::Error)
 							.OnClicked_Lambda([this] ()
 							{
@@ -184,7 +194,7 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateInvalida
 					.HAlign(HAlign_Left)
 					[
 						SNew(SNegativeActionButton)
-							.Text(INVTEXT("Invalidate all visible levels static lighting baked data"))
+							.Text(INVTEXT("Invalidate lighting for visible levels"))
 							.ActionButtonStyle(EActionButtonStyle::Error)
 							.OnClicked_Lambda([this] ()
 							{
@@ -197,7 +207,7 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateInvalida
 					.HAlign(HAlign_Left)
 					[
 						SNew(SNegativeActionButton)
-							.Text(INVTEXT("Clear selected level(s) static lighting baked data"))
+							.Text(INVTEXT("Invalidate lighting for selected levels"))
 							.ActionButtonStyle(EActionButtonStyle::Error)
 							.OnClicked_Lambda([this] ()
 							{
@@ -224,11 +234,12 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 		Quality = LevelItem->MapBuildData->LevelLightingQuality;
 		
 		// TODO: detect if CPU or GPU build; if GPU no qualit level
+		const FString QualityLevelString = Quality != ELightingBuildQuality::Quality_MAX ? StaticEnum<ELightingBuildQuality>()->GetDisplayNameTextByValue(static_cast<int32>(Quality)).ToString() : "GPU";
 		
 		FullString = FString::Printf(
 			TEXT("%s (Quality: %s, NumMeshes: %i, NumClusters: %i)"), 
 			*ESL::Editor::Utils::LevelToSting(LevelItem),
-			*(StaticEnum<ELightingBuildQuality>()->GetDisplayNameTextByValue(static_cast<int32>(Quality)).ToString()),
+			*QualityLevelString,
 			NumMeshes,
 			NumClusters
 		);
@@ -269,7 +280,7 @@ void SESLEditorEnhancedStaticLightingDashboard::InvalidateAllLevelsLightingBaked
 {
 	if (!StaticLightingSubsystem->DoesAnyLevelHaveLightingBakedDataInCurrentWorld())
 	{
-		OpenDefaultWarningDialogWindow("There is no data to invalidate");
+		ESL::Editor::Utils::OpenDefaultWarningDialogWindow("There is no data to invalidate");
 		return;
 	}
 	
@@ -298,16 +309,24 @@ void SESLEditorEnhancedStaticLightingDashboard::InvalidateAllLevelsLightingBaked
 	}
 	
 	// warn before confirming
-	EAppReturnType::Type Response = OpenDefaultWarningDialogWindow(
+	EAppReturnType::Type ResponseA = ESL::Editor::Utils::OpenDefaultWarningDialogWindow(
 		FString::Printf(
 			TEXT("You are about to clear the static lighting baked data for all levels:\n%s\n\nAre you sure?"),
 			*AllLevelsString), 
-		EAppMsgType::OkCancel
+		EAppMsgType::YesNo
 	);
 	
-	if (Response == EAppReturnType::Ok)
+	if (ResponseA == EAppReturnType::Yes)
 	{
-		StaticLightingSubsystem->InvalidateAllLevelsLightingBakedData();
+		// ask if we should delete asset
+		EAppReturnType::Type ResponseB = ESL::Editor::Utils::OpenDialogWindow(
+			EAppMsgCategory::Warning, 
+			EAppMsgType::YesNo, 
+			"Do you want to delete the Map Build Data Registry assets associated with the invalidated levels?",
+			"Warning"
+		);
+		
+		StaticLightingSubsystem->InvalidateAllLevelsLightingBakedData(ResponseB == EAppReturnType::Yes);
 	}
 }
 
@@ -344,27 +363,35 @@ void SESLEditorEnhancedStaticLightingDashboard::InvalidateAllVisibleLevelsLighti
 	
 	if (VisibleLevelsString.IsEmpty())
 	{
-		OpenDefaultWarningDialogWindow("No valid levels are visible");
+		ESL::Editor::Utils::OpenDefaultWarningDialogWindow("No valid levels are visible");
 	}
 	else if (!bAnyHasData)
 	{
-		OpenDefaultWarningDialogWindow("All valid visible levels have no data to invalidate");
+		ESL::Editor::Utils::OpenDefaultWarningDialogWindow("All valid visible levels have no data to invalidate");
 	}
 	else
 	{
 		// warn before confirming
-		EAppReturnType::Type Response = OpenDialogWindow(
+		EAppReturnType::Type ResponseA = ESL::Editor::Utils::OpenDialogWindow(
 			EAppMsgCategory::Warning, 
-			EAppMsgType::OkCancel, 
+			EAppMsgType::YesNo, 
 			FString::Printf(
 				TEXT("You are about to clear the static lighting baked data for all currently visible levels:\n%s\n\nAre you sure?"),
 				*VisibleLevelsString),
 			"Warning"
 		);
 		
-		if (Response == EAppReturnType::Ok)
+		if (ResponseA == EAppReturnType::Yes)
 		{
-			StaticLightingSubsystem->InvalidateAllVisibleLevelsLightingBakedData();
+			// ask if we should delete asset
+			EAppReturnType::Type ResponseB = ESL::Editor::Utils::OpenDialogWindow(
+				EAppMsgCategory::Warning, 
+				EAppMsgType::YesNo, 
+				"Do you want to delete the Map Build Data Registry assets associated with the invalidated levels?",
+				"Warning"
+			);
+			
+			StaticLightingSubsystem->InvalidateAllVisibleLevelsLightingBakedData(ResponseB == EAppReturnType::Yes);
 		}
 	}
 }
@@ -404,27 +431,35 @@ void SESLEditorEnhancedStaticLightingDashboard::InvalidateSelectedLevelsLighting
 	
 	if (SelectedLevelsPtr.IsEmpty())
 	{
-		OpenDefaultWarningDialogWindow("No valid selected levels");
+		ESL::Editor::Utils::OpenDefaultWarningDialogWindow("No valid selected levels");
 	}
 	else if (!bAnyHasData)
 	{
-		OpenDefaultWarningDialogWindow("All valid selected levels have no data to invalidate");
+		ESL::Editor::Utils::OpenDefaultWarningDialogWindow("All valid selected levels have no data to invalidate");
 	}
 	else
 	{
 		// warn before confirming
-		EAppReturnType::Type Response = OpenDialogWindow(
+		EAppReturnType::Type ResponseA = ESL::Editor::Utils::OpenDialogWindow(
 			EAppMsgCategory::Warning, 
-			EAppMsgType::OkCancel, 
+			EAppMsgType::YesNo, 
 			FString::Printf(
 				TEXT("You are about to clear the static lighting baked data for all currently selected levels:\n%s\n\nAre you sure?"), 
 				*SelectedLevelsString),
 			"Warning"
 		);
 		
-		if (Response == EAppReturnType::Ok)
+		if (ResponseA == EAppReturnType::Yes)
 		{
-			StaticLightingSubsystem->InvalidateSpecificLevelsLightingBakedData(SelectedLevels);
+			// ask if we should delete asset
+			EAppReturnType::Type ResponseB = ESL::Editor::Utils::OpenDialogWindow(
+				EAppMsgCategory::Warning, 
+				EAppMsgType::YesNo, 
+				"Do you want to delete the Map Build Data Registry assets associated with the invalidated levels?",
+				"Warning"
+			);
+			
+			StaticLightingSubsystem->InvalidateSpecificLevelsLightingBakedData(SelectedLevels, ResponseB == EAppReturnType::Yes);
 		}
 	}
 }
@@ -475,8 +510,56 @@ void SESLEditorEnhancedStaticLightingDashboard::OnInvalidatedLevelBakedData()
 	RefreshWorldStats();
 }
 
-void SESLEditorEnhancedStaticLightingDashboard::OnLightingBuildEnded()
+void SESLEditorEnhancedStaticLightingDashboard::OnCPULightingBuildEnded()
 {
+	RefreshWorldStats();
+}
+
+void SESLEditorEnhancedStaticLightingDashboard::OnGPULightingBuildEnded()
+{
+	// invalidate CPU only baked data if GPU
+	
+	UWorld* World = GetWorld();
+	
+	FString LevelsString;
+	
+	for (int32 LevelIndex = 0; LevelIndex < World->GetNumLevels(); ++LevelIndex)
+	{
+		ULevel* Level = World->GetLevel(LevelIndex);
+		
+		// we assume that GPULM built lightning data for all visible levels
+		if (IsValid(Level) && Level->bIsVisible)
+		{
+			UMapBuildDataRegistry* MapData = Level->MapBuildData.Get();
+			if (IsValid(MapData))
+			{
+				if (MapData->LevelLightingQuality != ELightingBuildQuality::Quality_MAX)
+				{
+					MapData->LevelLightingQuality = ELightingBuildQuality::Quality_MAX;
+					MapData->MarkPackageDirty();
+					
+					LevelsString.Append(ESL::Editor::Utils::LevelToSting(Level));
+					
+					if (LevelIndex < World->GetNumLevels() - 1)
+					{
+						LevelsString.Append(", ");
+					}
+				}
+			}
+		}
+	}
+	
+	if (!LevelsString.IsEmpty())
+	{
+		// inform user
+		NotifyUser(
+			"GPU Lightmass used!", 
+			FString::Printf(TEXT("Previously set LevelLightingQuality was invalidated since GPULM doesn't use it. Please save %s to take the changes into account."),
+				*LevelsString),
+				4
+		);
+	}
+	
 	RefreshWorldStats();
 }
 
@@ -489,14 +572,16 @@ UWorld* SESLEditorEnhancedStaticLightingDashboard::GetWorld() const
 	return StaticLightingSubsystem->GetCurrentWorld();
 }
 
-EAppReturnType::Type SESLEditorEnhancedStaticLightingDashboard::OpenDefaultWarningDialogWindow(const FString& MsgText, EAppMsgType::Type MsgType , const FString& WindowTitle)
+void SESLEditorEnhancedStaticLightingDashboard::NotifyUser(const FString& NotificationTitle, const FString& NotificationMessage, float ExpireDuration)
 {
-	return OpenDialogWindow(EAppMsgCategory::Warning, MsgType, MsgText, WindowTitle);
-}
-
-EAppReturnType::Type SESLEditorEnhancedStaticLightingDashboard::OpenDialogWindow(EAppMsgCategory MsgCategory, EAppMsgType::Type MsgType, const FString& MsgText, const FString& WindowTitle)
-{
-	return FMessageDialog::Open(MsgCategory, MsgType, FText::FromString(MsgText), FText::FromString(WindowTitle));
+	FNotificationInfo NotificationInfo(FText::FromString(NotificationTitle));
+	NotificationInfo.bFireAndForget = true;
+	NotificationInfo.ExpireDuration = ExpireDuration;
+	NotificationInfo.FadeOutDuration = 2;
+	NotificationInfo.Image = FAppStyle::GetBrush("Icons.Info");
+	NotificationInfo.SubText = FText::FromString(NotificationMessage);
+	
+	FSlateNotificationManager::Get().AddNotification(NotificationInfo);
 }
 
 void SESLEditorEnhancedStaticLightingDashboard::RefreshLevelsList()

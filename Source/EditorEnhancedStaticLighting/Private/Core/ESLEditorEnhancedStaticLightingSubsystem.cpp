@@ -2,13 +2,16 @@
 
 
 #include "Core//ESLEditorEnhancedStaticLightingSubsystem.h"
-#include "WorkspaceMenuStructure.h"
-#include "WorkspaceMenuStructureModule.h"
+
+#include "ComponentRecreateRenderStateContext.h"
+#include "GPULightmassSettings.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "AssetRegistry/IAssetRegistry.h"
 #include "Components/LightComponent.h"
 #include "Components/ReflectionCaptureComponent.h"
-#include "Core/ESLEditorEnhancedStaticLightingDashboard.h"
+#include "Core/ESLEditorUtils.h"
 #include "Engine/MapBuildDataRegistry.h"
-
+#include "Subsystems/EditorAssetSubsystem.h"
 
 	
 	/*----------------------------------------------------------------------------
@@ -30,8 +33,8 @@ void UESLEditorEnhancedStaticLightingSubsystem::Initialize(FSubsystemCollectionB
 	// listen for light invalidation
 	OnEndObjectMovementHandle = GEditor->OnEndObjectMovement().AddUObject(this, &ThisClass::OnEndObjectMovement);
 	
-	OnLightingBuildFailedHandle = FEditorDelegates::OnLightingBuildFailed.AddUObject(this, &ThisClass::OnLightingBuildFailed);
-	OnLightingBuildSucceededHandle = FEditorDelegates::OnLightingBuildSucceeded.AddUObject(this, &ThisClass::OnLightingBuildSucceeded);
+	OnCPULightingBuildFailedHandle = FEditorDelegates::OnLightingBuildFailed.AddUObject(this, &ThisClass::OnCPULightingBuildFailed);
+	OnCPULightingBuildSucceededHandle = FEditorDelegates::OnLightingBuildSucceeded.AddUObject(this, &ThisClass::OnCPULightingBuildSucceeded);
 }
 
 void UESLEditorEnhancedStaticLightingSubsystem::Deinitialize()
@@ -50,40 +53,18 @@ void UESLEditorEnhancedStaticLightingSubsystem::Deinitialize()
 	
 	GEditor->OnEndObjectMovement().Remove(OnEndObjectMovementHandle);
 	
-	FEditorDelegates::OnLightingBuildFailed.Remove(OnLightingBuildFailedHandle);
-	FEditorDelegates::OnLightingBuildSucceeded.Remove(OnLightingBuildSucceededHandle);
+	FEditorDelegates::OnLightingBuildFailed.Remove(OnCPULightingBuildFailedHandle);
+	FEditorDelegates::OnLightingBuildSucceeded.Remove(OnCPULightingBuildSucceededHandle);
 }
 
 	
 	/*----------------------------------------------------------------------------
 		Core
 	----------------------------------------------------------------------------*/
-bool UESLEditorEnhancedStaticLightingSubsystem::DoesLevelHaveLightingBakedData(const ULevel* Level)
+void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllLevelsLightingBakedData(bool bDeleteRegistry)
 {
-	check(IsValid(Level))
-	return IsValid(Level->MapBuildData.Get()) && Level->MapBuildData->IsLightingValid(CurrentWorld->GetFeatureLevel());
-}
-
-bool UESLEditorEnhancedStaticLightingSubsystem::DoesAnyLevelHaveLightingBakedDataInCurrentWorld()
-{
-	UWorld* World = CurrentWorld.Get();
-	for (int32 LevelIndex = 0; LevelIndex < World->GetNumLevels(); ++LevelIndex)
-	{
-		auto* Level = World->GetLevel(LevelIndex);
-		if (IsValid(Level))
-		{
-			if (IsValid(Level->MapBuildData.Get()) && Level->MapBuildData->IsLightingValid(CurrentWorld->GetFeatureLevel()))
-			{
-				return true;
-			}
-		}
-	}
+	FGlobalComponentRecreateRenderStateContext RecreateContext;
 	
-	return false;
-}
-
-void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllLevelsLightingBakedData()
-{
 	UWorld* World = CurrentWorld.Get();
 	
 	for (int32 LevelIndex = 0; LevelIndex < World->GetNumLevels(); ++LevelIndex)
@@ -96,7 +77,15 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllLevelsLightingBaked
 
 			if (Level->MapBuildData)
 			{
-				Level->MapBuildData->InvalidateStaticLighting(World, true, nullptr);
+				Level->MapBuildData->InvalidateStaticLighting(World, false, nullptr);
+				
+				if (bDeleteRegistry)
+				{
+					if (DeleteMapBuildDataRegistryForLevel(Level))
+					{
+						Level->MapBuildData = nullptr;
+					}
+				}
 			}
 		}
 	}
@@ -104,8 +93,10 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllLevelsLightingBaked
 	OnInvalidatedDataDelegate.Broadcast();
 }
 
-void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllVisibleLevelsLightingBakedData()
+void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllVisibleLevelsLightingBakedData(bool bDeleteRegistry)
 {
+	FGlobalComponentRecreateRenderStateContext RecreateContext;
+	
 	UWorld* World = CurrentWorld.Get();
 	ULevel* LightingScenario = World->GetActiveLightingScenario();
 	TSet<FGuid> BuildDataResourcesToKeep;
@@ -135,10 +126,36 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllVisibleLevelsLighti
 			if (Level->bIsVisible && (!Level->bIsLightingScenario || Level == LightingScenario))
 			{
 				Level->ReleaseRenderingResources();
-
+				
 				if (Level->MapBuildData)
 				{
-					Level->MapBuildData->InvalidateStaticLighting(World, true, &BuildDataResourcesToKeep);
+					Level->MapBuildData->InvalidateStaticLighting(World, false, &BuildDataResourcesToKeep);
+					
+					if (bDeleteRegistry)
+					{
+						// we shouldnt delete the asset if there was any kept resources
+						if (ESL::Editor::Utils::GetMeshBuilDataNum(Level->MapBuildData.Get()) > 0 || ESL::Editor::Utils::GetLightBuilDataNum(Level->MapBuildData.Get()) > 0)
+						{
+							// ask if we should still delete asset
+							EAppReturnType::Type Response = ESL::Editor::Utils::OpenDialogWindow(
+								EAppMsgCategory::Warning, 
+								EAppMsgType::YesNo, 
+								FString::Printf(TEXT("The Map Build Data Registry (%s) you are trying to delete still contains data after invalidation.\n\nAre you sure you want to delete it?"),
+									*Level->MapBuildData->GetName()),
+								"Warning"
+							);
+							
+							if (Response == EAppReturnType::No)
+							{
+								continue;
+							}
+						}
+						
+						if (DeleteMapBuildDataRegistryForLevel(Level))
+						{
+							Level->MapBuildData = nullptr;
+						}
+					}
 				}
 			}
 		}
@@ -147,8 +164,10 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllVisibleLevelsLighti
 	OnInvalidatedDataDelegate.Broadcast();
 }
 
-void UESLEditorEnhancedStaticLightingSubsystem::InvalidateSpecificLevelsLightingBakedData(const TArray<ULevel*>& Levels)
+void UESLEditorEnhancedStaticLightingSubsystem::InvalidateSpecificLevelsLightingBakedData(const TArray<ULevel*>& Levels, bool bDeleteRegistry)
 {
+	FGlobalComponentRecreateRenderStateContext RecreateContext;
+	
 	UWorld* World = CurrentWorld.Get();
 	ULevel* LightingScenario = World->GetActiveLightingScenario();
 	TSet<FGuid> BuildDataResourcesToKeep;
@@ -178,7 +197,33 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateSpecificLevelsLighting
 
 				if (Level->MapBuildData)
 				{
-					Level->MapBuildData->InvalidateStaticLighting(World, true, &BuildDataResourcesToKeep);
+					Level->MapBuildData->InvalidateStaticLighting(World, false, &BuildDataResourcesToKeep);
+					
+					if (bDeleteRegistry)
+					{
+						// we shouldnt delete the asset if there was any kept resources
+						if (ESL::Editor::Utils::GetMeshBuilDataNum(Level->MapBuildData.Get()) > 0 || ESL::Editor::Utils::GetLightBuilDataNum(Level->MapBuildData.Get()) > 0)
+						{
+							// ask if we should still delete asset
+							EAppReturnType::Type Response = ESL::Editor::Utils::OpenDialogWindow(
+								EAppMsgCategory::Warning, 
+								EAppMsgType::YesNo, 
+								FString::Printf(TEXT("The Map Build Data Registry (%s) you are trying to delete still contains data after invalidation.\n\nAre you sure you want to delete it?"),
+									*Level->MapBuildData->GetName()),
+								"Warning"
+							);
+							
+							if (Response == EAppReturnType::No)
+							{
+								continue;
+							}
+						}
+						
+						if (DeleteMapBuildDataRegistryForLevel(Level))
+						{
+							Level->MapBuildData = nullptr;
+						}
+					}
 				}
 			}
 		}
@@ -187,9 +232,37 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateSpecificLevelsLighting
 	OnInvalidatedDataDelegate.Broadcast();
 }
 
+	
+	/*----------------------------------------------------------------------------
+		Utils
+	----------------------------------------------------------------------------*/
 UWorld* UESLEditorEnhancedStaticLightingSubsystem::GetCurrentWorld() const
 {
 	return CurrentWorld.Get();
+}
+
+bool UESLEditorEnhancedStaticLightingSubsystem::DoesLevelHaveLightingBakedData(const ULevel* Level)
+{
+	check(IsValid(Level))
+	return IsValid(Level->MapBuildData.Get()) && Level->MapBuildData->IsLightingValid(CurrentWorld->GetFeatureLevel());
+}
+
+bool UESLEditorEnhancedStaticLightingSubsystem::DoesAnyLevelHaveLightingBakedDataInCurrentWorld()
+{
+	UWorld* World = CurrentWorld.Get();
+	for (int32 LevelIndex = 0; LevelIndex < World->GetNumLevels(); ++LevelIndex)
+	{
+		auto* Level = World->GetLevel(LevelIndex);
+		if (IsValid(Level))
+		{
+			if (IsValid(Level->MapBuildData.Get()) && Level->MapBuildData->IsLightingValid(CurrentWorld->GetFeatureLevel()))
+			{
+				return true;
+			}
+		}
+	}
+	
+	return false;
 }
 
 void UESLEditorEnhancedStaticLightingSubsystem::GatherBuildDataResourcesToKeep(const ULevel* InLevel, ULevel* LightingScenario, TSet<FGuid>& BuildDataResourcesToKeep)
@@ -238,6 +311,35 @@ void UESLEditorEnhancedStaticLightingSubsystem::GatherBuildDataResourcesToKeep(c
 	}
 }
 
+bool UESLEditorEnhancedStaticLightingSubsystem::DeleteMapBuildDataRegistryForLevel(ULevel* Level)
+{
+	check(IsValid(Level) && IsValid(Level->MapBuildData.Get()))
+	
+	const FString AssetPath = Level->MapBuildData->GetPathName();
+	
+	IAssetRegistry& AssetRegistry = FModuleManager::GetModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
+	FAssetData AssetData = AssetRegistry.GetAssetByObjectPath(FSoftObjectPath(AssetPath));
+	
+	UEditorAssetSubsystem* EditorAssetSubsystem = GEditor->GetEditorSubsystem<UEditorAssetSubsystem>();
+	
+	if (AssetData.IsAssetLoaded())
+	{
+		if (EditorAssetSubsystem->DeleteLoadedAsset(AssetData.GetAsset()))
+		{
+			return true;
+		}
+	}
+	else
+	{
+		if (EditorAssetSubsystem->DeleteAsset(AssetPath))
+		{
+			return true;
+		}
+	}
+	
+	return false;
+}
+
 	
 	/*----------------------------------------------------------------------------
 		Callbacks
@@ -251,6 +353,7 @@ void UESLEditorEnhancedStaticLightingSubsystem::OnMapLoad(const FString& String,
 	if (IsValid(World))
 	{
 		World->RemoveOnActorSpawnedHandler(OnActorSpawnedHandle);
+		World->GetSubsystem<UGPULightmassSubsystem>()->OnLightBuildEnded().Remove(OnGPULightingBuildEndedHandle);
 		OnWorldUnloadDelegate.Broadcast(World);
 	}
 }
@@ -265,6 +368,7 @@ void UESLEditorEnhancedStaticLightingSubsystem::OnMapOpened(const FString& Filen
 	{
 		CurrentWorld = World;
 		OnActorSpawnedHandle = World->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ThisClass::OnActorSpawned));
+		OnGPULightingBuildEndedHandle = World->GetSubsystem<UGPULightmassSubsystem>()->OnLightBuildEnded().AddUObject(this, &ThisClass::OnGPULightingBuildEnded);
 		OnLoadedWorldChangedDelegate.Broadcast(World);
 	}
 }
@@ -296,12 +400,17 @@ void UESLEditorEnhancedStaticLightingSubsystem::OnEndObjectMovement(UObject& Obj
 	}
 }
 
-void UESLEditorEnhancedStaticLightingSubsystem::OnLightingBuildFailed()
+void UESLEditorEnhancedStaticLightingSubsystem::OnCPULightingBuildFailed()
 {
-	OnLightingBuildEndedDelegate.Broadcast();
+	OnCPULightingBuildEndedDelegate.Broadcast();
 }
 
-void UESLEditorEnhancedStaticLightingSubsystem::OnLightingBuildSucceeded()
+void UESLEditorEnhancedStaticLightingSubsystem::OnCPULightingBuildSucceeded()
 {
-	OnLightingBuildEndedDelegate.Broadcast();
+	OnCPULightingBuildEndedDelegate.Broadcast();
+}
+
+void UESLEditorEnhancedStaticLightingSubsystem::OnGPULightingBuildEnded()
+{
+	OnGPULightingBuildEndedDelegate.Broadcast();
 }

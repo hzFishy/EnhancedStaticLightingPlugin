@@ -24,7 +24,8 @@ protected:
 	FDelegateHandle OnLevelsChangedHandle;
 	FDelegateHandle OnAllLevelsChangedHandle;
 	FDelegateHandle OnInvalidatedDataHandle;
-	FDelegateHandle OnLightingBuildEndedHandle;
+	FDelegateHandle OnCPULightingBuildEndedHandle;
+	FDelegateHandle OnGPULightingBuildEndedHandle;
 	
 	TSharedPtr<FTabManager> TabManager;
 	TSharedPtr<FTabManager::FLayout> TabManagerLayout;
@@ -86,7 +87,9 @@ protected:
 	
 	void OnInvalidatedLevelBakedData();
 	
-	void OnLightingBuildEnded();
+	void OnCPULightingBuildEnded();
+	
+	void OnGPULightingBuildEnded();
 	
 	
 	/*----------------------------------------------------------------------------
@@ -95,9 +98,7 @@ protected:
 protected:
 	UWorld* GetWorld() const;
 	
-	EAppReturnType::Type OpenDefaultWarningDialogWindow(const FString& MsgText, EAppMsgType::Type MsgType = EAppMsgType::Ok, const FString& WindowTitle = "Warning");
-	
-	EAppReturnType::Type OpenDialogWindow(EAppMsgCategory MsgCategory, EAppMsgType::Type MsgType, const FString& MsgText, const FString& WindowTitle = "Info");
+	void NotifyUser(const FString& NotificationTitle, const FString& NotificationMessage, float ExpireDuration = 2);
 	
 	void RefreshLevelsList();
 	

@@ -28,7 +28,9 @@ public class EditorEnhancedStaticLighting : ModuleRules
                 // Inputs
                 "InputCore",
                 // Editor
-                "UnrealEd", "ToolWidgets", "ToolMenus", "WorkspaceMenuStructure"
+                "UnrealEd", "ToolWidgets", "ToolMenus", "WorkspaceMenuStructure",
+                // Lighting
+                "GPULightmass"
             }
         );
     }

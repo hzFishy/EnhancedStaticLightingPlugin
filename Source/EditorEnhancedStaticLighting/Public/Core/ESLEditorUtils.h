@@ -8,4 +8,12 @@ namespace ESL::Editor::Utils
 	FString WorldPersistentLevelToString(const UWorld* World);
 	
 	FString LevelToSting(const ULevel* Level);
+	
+	EAppReturnType::Type OpenDefaultWarningDialogWindow(const FString& MsgText, EAppMsgType::Type MsgType = EAppMsgType::Ok, const FString& WindowTitle = "Warning");
+	
+	EAppReturnType::Type OpenDialogWindow(EAppMsgCategory MsgCategory, EAppMsgType::Type MsgType, const FString& MsgText, const FString& WindowTitle = "Info");
+	
+	int32 GetMeshBuilDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
+	
+	int32 GetLightBuilDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
 }

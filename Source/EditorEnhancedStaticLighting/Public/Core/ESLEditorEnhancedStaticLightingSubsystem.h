@@ -32,7 +32,8 @@ public:
 	FESLOnLoadedWorldChanged OnLoadedWorldChangedDelegate;
 	FESLOnWorldUnload OnWorldUnloadDelegate;
 	FESLOnInvalidatedData OnInvalidatedDataDelegate;
-	FESLOnLightingBuildEnded OnLightingBuildEndedDelegate;
+	FESLOnLightingBuildEnded OnCPULightingBuildEndedDelegate;
+	FESLOnLightingBuildEnded OnGPULightingBuildEndedDelegate;
 	
 protected:
 	TWeakObjectPtr<UWorld> CurrentWorld;
@@ -41,8 +42,9 @@ protected:
 	FDelegateHandle OnMapOpenedHandle;
 	FDelegateHandle OnActorSpawnedHandle;
 	FDelegateHandle OnEndObjectMovementHandle;
-	FDelegateHandle OnLightingBuildFailedHandle;
-	FDelegateHandle OnLightingBuildSucceededHandle;
+	FDelegateHandle OnCPULightingBuildFailedHandle;
+	FDelegateHandle OnCPULightingBuildSucceededHandle;
+	FDelegateHandle OnGPULightingBuildEndedHandle;
 	
 	
 	/*----------------------------------------------------------------------------
@@ -60,21 +62,27 @@ public:
 		Core
 	----------------------------------------------------------------------------*/
 public:
+	void InvalidateAllLevelsLightingBakedData(bool bDeleteRegistry);
+	
+	void InvalidateAllVisibleLevelsLightingBakedData(bool bDeleteRegistry);
+	
+	void InvalidateSpecificLevelsLightingBakedData(const TArray<ULevel*>& Levels, bool bDeleteRegistry);
+	
+	
+	/*----------------------------------------------------------------------------
+		Utils
+	----------------------------------------------------------------------------*/
+public:
+	UWorld* GetCurrentWorld() const;
+	
 	bool DoesLevelHaveLightingBakedData(const ULevel* Level);
 	
 	bool DoesAnyLevelHaveLightingBakedDataInCurrentWorld();
 	
-	void InvalidateAllLevelsLightingBakedData();
-	
-	void InvalidateAllVisibleLevelsLightingBakedData();
-	
-	void InvalidateSpecificLevelsLightingBakedData(const TArray<ULevel*>& Levels);
-	
-	UWorld* GetCurrentWorld() const;
-	
-protected:
 	void GatherBuildDataResourcesToKeep(const ULevel* InLevel, ULevel* LightingScenario, TSet<FGuid>& BuildDataResourcesToKeep);
 
+	bool DeleteMapBuildDataRegistryForLevel(ULevel* Level);
+	
 	
 	/*----------------------------------------------------------------------------
 		Callbacks
@@ -88,7 +96,9 @@ protected:
 	
 	void OnEndObjectMovement(UObject& Object);
 	
-	void OnLightingBuildFailed();
+	void OnCPULightingBuildFailed();
 	
-	void OnLightingBuildSucceeded();
+	void OnCPULightingBuildSucceeded();
+	
+	void OnGPULightingBuildEnded();
 };
