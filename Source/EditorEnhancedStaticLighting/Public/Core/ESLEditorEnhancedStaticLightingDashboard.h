@@ -103,4 +103,19 @@ protected:
 	void RefreshLevelsList();
 	
 	void RefreshWorldStats();
+
+	/** Utils function to generate a SExpandableArea for the world stats */
+	TSharedRef<SExpandableArea> GenerateGlobalWorldStatsEntry_Area(TSharedRef<SWidget> HeaderWidget, TSharedRef<SWidget> BodyWidget);
+	
+	FMargin GenerateGlobalWorldStatsEntry_EntryPadding(int32 Depth);
+	
+	TSharedRef<SWidget> GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FString& QuestionToolTipText = "");
+	
+	TSharedRef<SWidget> GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FText& QuestionToolTipText = INVTEXT(""));
+	
+	template <typename... Types>
+	FText PrintfToText(UE::Core::TCheckedFormatString<TCHAR, Types...> Fmt, Types... Args)
+	{
+		return FText::FromString(FString::Printf(Fmt, Args...));
+	}
 };

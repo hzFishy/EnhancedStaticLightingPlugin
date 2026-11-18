@@ -8,6 +8,7 @@
 #include "Engine/Font.h"
 #include "Engine/MapBuildDataRegistry.h"
 #include "Framework/Notifications/NotificationManager.h"
+#include "Styling/SlateIconFinder.h"
 #include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/Notifications/SNotificationList.h"
 
@@ -19,8 +20,9 @@ namespace ESL::Editor
 }
 
 
-BEGIN_SLATE_FUNCTION_BUILD_OPTIMIZATION
-
+static TSharedPtr<FSlateBorderBrush> GESLOutlineBrush_Tab = MakeShared<FSlateBorderBrush>(NAME_None, FMargin(2.f), FLinearColor::Gray);
+static FSlateIcon QuestionHelpIcon = FSlateIconFinder::FindIcon("MainFrame.VisitSearchForAnswersPage");
+	
 	
 	/*----------------------------------------------------------------------------
 		Defaults
@@ -137,24 +139,36 @@ void SESLEditorEnhancedStaticLightingDashboard::Construct(const FArguments& InAr
 	----------------------------------------------------------------------------*/
 TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalLevelTab(const FSpawnTabArgs& Args)
 {
+	static TSharedPtr<FSlateBorderBrush> OutlineBrush_LevelStats = MakeShared<FSlateBorderBrush>(NAME_None, FMargin(1.f), FLinearColor::Black);
+	
 	TSharedRef<SDockTab> DockTab = SNew(SDockTab)
 		.CanEverClose(false)
 		.ContentPadding(FMargin(2))
 		.TabRole(PanelTab)
 		[
-			SNew(SVerticalBox)
-				+SVerticalBox::Slot()
-					.AutoHeight()
-					[
-						SAssignNew(WorldStatsTextBlock, STextBlock)
-					]
-				+SVerticalBox::Slot()
-					.AutoHeight()
-					[
-						SAssignNew(WorldLevelsTableRow, SListView<ULevel*>)
-							.ListItemsSource(&LevelArrayCopy)
-							.OnGenerateRow(this, &ThisClass::GenerateGlobalWorldStatsLevelItemRow)
-					]
+			SNew(SBorder)
+				.BorderImage(GESLOutlineBrush_Tab.Get())
+				[
+					SNew(SVerticalBox)
+						+SVerticalBox::Slot()
+							.AutoHeight()
+							.Padding(FMargin(5))
+							[
+								SAssignNew(WorldStatsTextBlock, STextBlock)
+							]
+						+SVerticalBox::Slot()
+							.AutoHeight()
+							.Padding(FMargin(5))
+							[
+								SNew(SBorder)
+									.BorderImage(OutlineBrush_LevelStats.Get())
+									[
+										SAssignNew(WorldLevelsTableRow, SListView<ULevel*>)
+											.ListItemsSource(&LevelArrayCopy)
+											.OnGenerateRow(this, &ThisClass::GenerateGlobalWorldStatsLevelItemRow)
+									]
+							]
+				]
 		];
 	
 	OnLoadedWorldChanged(GetWorld());
@@ -171,50 +185,54 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateInvalida
 		.TabRole(PanelTab)
 		.IconColor(FColor::Red)
 		[
-			SNew(SWrapBox)
-				.Orientation(Orient_Horizontal)
-				.HAlign(HAlign_Fill)
-				.InnerSlotPadding(FVector2D(2, 2))
-				.UseAllottedSize(true)
-				+SWrapBox::Slot()
-					.Padding(FMargin(5))
-					.HAlign(HAlign_Left)
-					[
-						SNew(SNegativeActionButton)
-							.Text(INVTEXT("Invalidate lighting for all levels"))
-							.ActionButtonStyle(EActionButtonStyle::Error)
-							.OnClicked_Lambda([this] ()
-							{
-								InvalidateAllLevelsLightingBakedData();
-								return FReply::Handled();
-							})
-					]
-				+SWrapBox::Slot()
-					.Padding(FMargin(5))
-					.HAlign(HAlign_Left)
-					[
-						SNew(SNegativeActionButton)
-							.Text(INVTEXT("Invalidate lighting for visible levels"))
-							.ActionButtonStyle(EActionButtonStyle::Error)
-							.OnClicked_Lambda([this] ()
-							{
-								InvalidateAllVisibleLevelsLightingBakedData();
-								return FReply::Handled();
-							})
-					]
-				+SWrapBox::Slot()
-					.Padding(FMargin(5))
-					.HAlign(HAlign_Left)
-					[
-						SNew(SNegativeActionButton)
-							.Text(INVTEXT("Invalidate lighting for selected levels"))
-							.ActionButtonStyle(EActionButtonStyle::Error)
-							.OnClicked_Lambda([this] ()
-							{
-								InvalidateSelectedLevelsLightingBakedData();
-								return FReply::Handled();
-							})
-					]	
+			SNew(SBorder)
+				.BorderImage(GESLOutlineBrush_Tab.Get())
+				[
+					SNew(SWrapBox)
+						.Orientation(Orient_Horizontal)
+						.HAlign(HAlign_Fill)
+						.InnerSlotPadding(FVector2D(2, 2))
+						.UseAllottedSize(true)
+						+SWrapBox::Slot()
+							.Padding(FMargin(5))
+							.HAlign(HAlign_Left)
+							[
+								SNew(SNegativeActionButton)
+									.Text(INVTEXT("Invalidate lighting for all levels"))
+									.ActionButtonStyle(EActionButtonStyle::Error)
+									.OnClicked_Lambda([this] ()
+									{
+										InvalidateAllLevelsLightingBakedData();
+										return FReply::Handled();
+									})
+							]
+						+SWrapBox::Slot()
+							.Padding(FMargin(5))
+							.HAlign(HAlign_Left)
+							[
+								SNew(SNegativeActionButton)
+									.Text(INVTEXT("Invalidate lighting for visible levels"))
+									.ActionButtonStyle(EActionButtonStyle::Error)
+									.OnClicked_Lambda([this] ()
+									{
+										InvalidateAllVisibleLevelsLightingBakedData();
+										return FReply::Handled();
+									})
+							]
+						+SWrapBox::Slot()
+							.Padding(FMargin(5))
+							.HAlign(HAlign_Left)
+							[
+								SNew(SNegativeActionButton)
+									.Text(INVTEXT("Invalidate lighting for selected levels"))
+									.ActionButtonStyle(EActionButtonStyle::Error)
+									.OnClicked_Lambda([this] ()
+									{
+										InvalidateSelectedLevelsLightingBakedData();
+										return FReply::Handled();
+									})
+							]
+				]
 		];
 }
 
@@ -222,54 +240,83 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 {
 	check(IsValid(LevelItem))
 	
-	FString FullString;
-	const bool bHasData = StaticLightingSubsystem->DoesLevelHaveLightingBakedData(LevelItem);
-	if (bHasData)
-	{
-		ELightingBuildQuality Quality = Quality_MAX;
-		int32 NumMeshes = -1; 
-		int32 NumClusters = -1;
-		
-		LevelItem->MapBuildData->GetLightmapResourceClusterStats(NumMeshes, NumClusters);
-		Quality = LevelItem->MapBuildData->LevelLightingQuality;
-		
-		// TODO: detect if CPU or GPU build; if GPU no qualit level
-		const FString QualityLevelString = Quality != ELightingBuildQuality::Quality_MAX ? StaticEnum<ELightingBuildQuality>()->GetDisplayNameTextByValue(static_cast<int32>(Quality)).ToString() : "GPU";
-		
-		FullString = FString::Printf(
-			TEXT("%s (Quality: %s, NumMeshes: %i, NumClusters: %i)"), 
-			*ESL::Editor::Utils::LevelToSting(LevelItem),
-			*QualityLevelString,
-			NumMeshes,
-			NumClusters
-		);
-	}
-	else
-	{
-		FullString = FString::Printf(
-			TEXT("%s (No Data)"), 
-			*ESL::Editor::Utils::LevelToSting(LevelItem)
-		);
-	}
+	auto RootVerticalBoxWidget = SNew(SVerticalBox);
 	
-	if (!LevelItem->IsPersistentLevel())
-	{
-		FullString = "   " + FullString;
-	}
-	
-	return SNew(STableRow<ULevel*>, OwnerTable)
+	// per level
+	auto TableRowWidget = SNew(STableRow<ULevel*>, OwnerTable)
 		.ShowWires(true)
 		.Padding(FMargin(2))
 		[
-			SNew(SHorizontalBox)
-				+SHorizontalBox::Slot()
-					.AutoWidth()
-					[
-						SNew(STextBlock)
-							.Text(FText::FromString(FullString))
-							.ColorAndOpacity(bHasData ? FColor::White : FColor::Red)
-					]
+			GenerateGlobalWorldStatsEntry_Area(
+				// header
+				SNew(STextBlock)
+					.ColorAndOpacity(FColor::White)
+					.Font(LevelItem->IsPersistentLevel() ? FCoreStyle::GetDefaultFontStyle("Bold", 12) : FStyleDefaults::GetFontInfo())
+					.Text(FText::FromString(ESL::Editor::Utils::LevelToSting(LevelItem))),
+				// body
+				SAssignNew(RootVerticalBoxWidget, SVerticalBox))
 		];
+	
+	const bool bHasData = StaticLightingSubsystem->DoesLevelHaveLightingBakedData(LevelItem);
+	if (bHasData)
+	{
+		ELightingBuildQuality Quality = LevelItem->MapBuildData->LevelLightingQuality;
+		const FString QualityLevelString = Quality != ELightingBuildQuality::Quality_MAX ? StaticEnum<ELightingBuildQuality>()->GetDisplayNameTextByValue(static_cast<int32>(Quality)).ToString() : "GPU";
+		
+		RootVerticalBoxWidget->AddSlot()
+			.Padding(GenerateGlobalWorldStatsEntry_EntryPadding(1))
+			.AutoHeight()
+			[
+				SNew(SVerticalBox)
+					// Quality
+					+SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							GenerateWorldStatsTextBlock(
+								STextBlock::FArguments()
+									.Text(PrintfToText(TEXT("Quality Level: %s"), *QualityLevelString)),
+									PrintfToText(TEXT("%s"), Quality != ELightingBuildQuality::Quality_MAX ? TEXT("Quality from CPU computation") : TEXT("GPU Lightmass has no quality level, the quality relies on the parameters")))
+						]
+					// MeshBuildData
+					+SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							SNew(STextBlock)
+								.Text(PrintfToText(TEXT("MeshBuildData: %i"), ESL::Editor::Utils::GetMeshBuilDataNum(LevelItem->MapBuildData.Get())))
+						]
+					// LightBuildData
+					+SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							SNew(STextBlock)
+								.Text(PrintfToText(TEXT("LightBuildData: %i"), ESL::Editor::Utils::GetLightBuilDataNum(LevelItem->MapBuildData.Get())))
+						]
+					
+			];
+	}
+	else
+	{
+		RootVerticalBoxWidget->AddSlot()
+			.Padding(GenerateGlobalWorldStatsEntry_EntryPadding(1))
+			.AutoHeight()
+			[
+				IsValid(LevelItem->MapBuildData.Get())
+					?
+					GenerateWorldStatsTextBlock(
+						STextBlock::FArguments()
+							.ColorAndOpacity(FColor::Red)
+							.Text(INVTEXT("No Map Build Data Registry")),
+							"No Map Build Data Registry asset was found this level")
+					:
+					GenerateWorldStatsTextBlock(
+						STextBlock::FArguments()
+							.ColorAndOpacity(FColor::Orange)
+							.Text(INVTEXT("No data")),
+							"The Map Build Data Registry asset is empty and has no valid data to be used")
+			];
+	}
+	
+	return TableRowWidget;
 }
 
 	
@@ -609,4 +656,60 @@ void SESLEditorEnhancedStaticLightingDashboard::RefreshWorldStats()
 	RefreshLevelsList();
 }
 
-END_SLATE_FUNCTION_BUILD_OPTIMIZATION
+TSharedRef<SExpandableArea> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalWorldStatsEntry_Area(TSharedRef<SWidget> HeaderWidget, TSharedRef<SWidget> BodyWidget)
+{
+	return SNew(SExpandableArea)
+		.InitiallyCollapsed(true)
+		.AllowAnimatedTransition(true)
+		.HeaderContent()
+		[
+			HeaderWidget
+		]
+		.BodyContent()
+		[
+			BodyWidget
+		];
+}
+
+FMargin SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalWorldStatsEntry_EntryPadding(int32 Depth)
+{
+	return FMargin(18 * Depth, 0, 0, 0);
+}
+
+TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FString& QuestionToolTipText)
+{
+	return GenerateWorldStatsTextBlock(TextBlockArgs, FText::FromString(QuestionToolTipText));
+}
+
+TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FText& QuestionToolTipText)
+{
+	TSharedPtr<SImage> TooltipImageWidget;
+	
+	TSharedRef<SHorizontalBox> Wrapper = SNew(SHorizontalBox)
+		+SHorizontalBox::Slot()
+			.FillWidth(1)
+			.HAlign(HAlign_Left)
+			[
+				SArgumentNew(TextBlockArgs, STextBlock)
+			]
+		+SHorizontalBox::Slot()
+			.AutoWidth()
+			[
+				SNew(SSpacer)
+					.Size(FVector2D(10, 0))
+			]
+		+SHorizontalBox::Slot()
+			.AutoWidth()
+			.HAlign(HAlign_Right)
+			[
+				SAssignNew(TooltipImageWidget, SImage)
+					.Image(QuestionHelpIcon.GetIcon())
+			];
+	
+	if (!QuestionToolTipText.IsEmpty())
+	{
+		TooltipImageWidget->SetToolTipText(QuestionToolTipText);
+	}
+	
+	return Wrapper;
+}
