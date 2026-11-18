@@ -275,21 +275,45 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 							GenerateWorldStatsTextBlock(
 								STextBlock::FArguments()
 									.Text(PrintfToText(TEXT("Quality Level: %s"), *QualityLevelString)),
-									PrintfToText(TEXT("%s"), Quality != ELightingBuildQuality::Quality_MAX ? TEXT("Quality from CPU computation") : TEXT("GPU Lightmass has no quality level, the quality relies on the parameters")))
+									PrintfToText(TEXT("%s"), Quality != ELightingBuildQuality::Quality_MAX 
+										? TEXT("Quality from CPU computation.") 
+										: TEXT("GPU Lightmass has no quality level, the quality relies on the build parameters.")))
 						]
 					// MeshBuildData
 					+SVerticalBox::Slot()
 						.AutoHeight()
 						[
-							SNew(STextBlock)
-								.Text(PrintfToText(TEXT("MeshBuildData: %i"), ESL::Editor::Utils::GetMeshBuilDataNum(LevelItem->MapBuildData.Get())))
+							GenerateWorldStatsTextBlock(
+								STextBlock::FArguments()
+									.Text(PrintfToText(TEXT("Meshes Data: %i"), ESL::Editor::Utils::GetMeshBuilDataNum(LevelItem->MapBuildData.Get()))),
+									"MeshBuildData entries count.")
 						]
 					// LightBuildData
 					+SVerticalBox::Slot()
 						.AutoHeight()
 						[
-							SNew(STextBlock)
-								.Text(PrintfToText(TEXT("LightBuildData: %i"), ESL::Editor::Utils::GetLightBuilDataNum(LevelItem->MapBuildData.Get())))
+							GenerateWorldStatsTextBlock(
+								STextBlock::FArguments()
+									.Text(PrintfToText(TEXT("Lights Data: %i"), ESL::Editor::Utils::GetLightBuilDataNum(LevelItem->MapBuildData.Get()))),
+									"LightBuildData entries count.")
+						]
+					// LevelPrecomputedLightVolumeBuildData
+					+SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							GenerateWorldStatsTextBlock(
+								STextBlock::FArguments()
+									.Text(PrintfToText(TEXT("Precomputed Light Volume Data: %i"), ESL::Editor::Utils::GetLevelPrecomputedLightVolumeBuildDataNum(LevelItem->MapBuildData.Get()))),
+									"LevelPrecomputedLightVolumeBuildData entries count. \"Set of volume lighting samples belonging to one streaming level, which can be queried about the lighting at a given position\"")
+						]
+					// LevelPrecomputedVolumetricLightmapBuildData
+					+SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							GenerateWorldStatsTextBlock(
+								STextBlock::FArguments()
+									.Text(PrintfToText(TEXT("Precomputed Volumetric Lightmap Data: %i"), ESL::Editor::Utils::GetLevelPrecomputedVolumetricLightmapBuildDataNum(LevelItem->MapBuildData.Get()))),
+									"LevelPrecomputedVolumetricLightmapBuildData entries count. \"Data for a Volumetric Lightmap, built during import from Lightmass.\"")
 						]
 					
 			];
@@ -300,7 +324,7 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 			.Padding(GenerateGlobalWorldStatsEntry_EntryPadding(1))
 			.AutoHeight()
 			[
-				IsValid(LevelItem->MapBuildData.Get())
+				!IsValid(LevelItem->MapBuildData.Get())
 					?
 					GenerateWorldStatsTextBlock(
 						STextBlock::FArguments()
@@ -661,6 +685,7 @@ TSharedRef<SExpandableArea> SESLEditorEnhancedStaticLightingDashboard::GenerateG
 	return SNew(SExpandableArea)
 		.InitiallyCollapsed(true)
 		.AllowAnimatedTransition(true)
+		.Padding(FMargin(5))
 		.HeaderContent()
 		[
 			HeaderWidget
@@ -674,6 +699,11 @@ TSharedRef<SExpandableArea> SESLEditorEnhancedStaticLightingDashboard::GenerateG
 FMargin SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalWorldStatsEntry_EntryPadding(int32 Depth)
 {
 	return FMargin(18 * Depth, 0, 0, 0);
+}
+
+TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs)
+{
+	return GenerateWorldStatsTextBlock(TextBlockArgs, INVTEXT(""));
 }
 
 TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FString& QuestionToolTipText)

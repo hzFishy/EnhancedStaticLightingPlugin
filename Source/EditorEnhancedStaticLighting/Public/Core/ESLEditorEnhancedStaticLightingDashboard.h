@@ -109,9 +109,11 @@ protected:
 	
 	FMargin GenerateGlobalWorldStatsEntry_EntryPadding(int32 Depth);
 	
-	TSharedRef<SWidget> GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FString& QuestionToolTipText = "");
+	TSharedRef<SWidget> GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs);
 	
-	TSharedRef<SWidget> GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FText& QuestionToolTipText = INVTEXT(""));
+	TSharedRef<SWidget> GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FString& QuestionToolTipText);
+	
+	TSharedRef<SWidget> GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FText& QuestionToolTipText);
 	
 	template <typename... Types>
 	FText PrintfToText(UE::Core::TCheckedFormatString<TCHAR, Types...> Fmt, Types... Args)

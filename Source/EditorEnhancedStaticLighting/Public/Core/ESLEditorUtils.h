@@ -16,4 +16,8 @@ namespace ESL::Editor::Utils
 	int32 GetMeshBuilDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
 	
 	int32 GetLightBuilDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
+	
+	int32 GetLevelPrecomputedLightVolumeBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
+	
+	int32 GetLevelPrecomputedVolumetricLightmapBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
 }

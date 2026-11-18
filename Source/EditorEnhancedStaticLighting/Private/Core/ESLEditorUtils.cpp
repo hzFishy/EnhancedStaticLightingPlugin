@@ -11,6 +11,12 @@ DEFINE_PRIVATE_MEMBER_ACCESSOR(UMapBuildDataRegistry, MeshBuildData, FMeshBuildD
 using FLightComponentBuildDataType = TMap<FGuid, FLightComponentMapBuildData>;
 DEFINE_PRIVATE_MEMBER_ACCESSOR(UMapBuildDataRegistry, LightBuildData, FLightComponentBuildDataType);
 
+using FLevelPrecomputedLightVolumeBuildDataType = TMap<FGuid, FPrecomputedLightVolumeData*>;
+DEFINE_PRIVATE_MEMBER_ACCESSOR(UMapBuildDataRegistry, LevelPrecomputedLightVolumeBuildData, FLevelPrecomputedLightVolumeBuildDataType);
+
+using FLevelPrecomputedVolumetricLightmapBuildDataType = TMap<FGuid, FPrecomputedVolumetricLightmapData*>;
+DEFINE_PRIVATE_MEMBER_ACCESSOR(UMapBuildDataRegistry, LevelPrecomputedVolumetricLightmapBuildData, FLevelPrecomputedVolumetricLightmapBuildDataType);
+
 
 namespace ESL::Editor::Utils
 {
@@ -43,6 +49,18 @@ namespace ESL::Editor::Utils
 	int32 GetLightBuilDataNum(UMapBuildDataRegistry* MapBuildDataRegistry)
 	{
 		const FLightComponentBuildDataType& Data = UMapBuildDataRegistry_Private::Get_LightBuildData(*MapBuildDataRegistry);
+		return Data.Num();
+	}
+
+	int32 GetLevelPrecomputedLightVolumeBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry)
+	{
+		const FLevelPrecomputedLightVolumeBuildDataType& Data = UMapBuildDataRegistry_Private::Get_LevelPrecomputedLightVolumeBuildData(*MapBuildDataRegistry);
+		return Data.Num();
+	}
+
+	int32 GetLevelPrecomputedVolumetricLightmapBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry)
+	{
+		const FLevelPrecomputedVolumetricLightmapBuildDataType& Data = UMapBuildDataRegistry_Private::Get_LevelPrecomputedVolumetricLightmapBuildData(*MapBuildDataRegistry);
 		return Data.Num();
 	}
 }
