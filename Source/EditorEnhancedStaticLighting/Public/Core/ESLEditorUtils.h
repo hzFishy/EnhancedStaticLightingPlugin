@@ -20,4 +20,8 @@ namespace ESL::Editor::Utils
 	int32 GetLevelPrecomputedLightVolumeBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
 	
 	int32 GetLevelPrecomputedVolumetricLightmapBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
+	
+	int32 GetReflectionCaptureBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
+	
+	int32 GetSkyAtmosphereBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
 }

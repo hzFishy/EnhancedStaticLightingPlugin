@@ -248,11 +248,12 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 		.Padding(FMargin(2))
 		[
 			GenerateGlobalWorldStatsEntry_Area(
+				LevelItem,
 				// header
 				SNew(STextBlock)
-					.ColorAndOpacity(FColor::White)
-					.Font(LevelItem->IsPersistentLevel() ? FCoreStyle::GetDefaultFontStyle("Bold", 12) : FStyleDefaults::GetFontInfo())
-					.Text(FText::FromString(ESL::Editor::Utils::LevelToSting(LevelItem))),
+				.ColorAndOpacity(FColor::White)
+				.Font(LevelItem->IsPersistentLevel() ? FCoreStyle::GetDefaultFontStyle("Bold", 12) : FStyleDefaults::GetFontInfo())
+				.Text(FText::FromString(ESL::Editor::Utils::LevelToSting(LevelItem))),
 				// body
 				SAssignNew(RootVerticalBoxWidget, SVerticalBox))
 		];
@@ -288,15 +289,6 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 									.Text(PrintfToText(TEXT("Meshes Data: %i"), ESL::Editor::Utils::GetMeshBuilDataNum(LevelItem->MapBuildData.Get()))),
 									"MeshBuildData entries count.")
 						]
-					// LightBuildData
-					+SVerticalBox::Slot()
-						.AutoHeight()
-						[
-							GenerateWorldStatsTextBlock(
-								STextBlock::FArguments()
-									.Text(PrintfToText(TEXT("Lights Data: %i"), ESL::Editor::Utils::GetLightBuilDataNum(LevelItem->MapBuildData.Get()))),
-									"LightBuildData entries count.")
-						]
 					// LevelPrecomputedLightVolumeBuildData
 					+SVerticalBox::Slot()
 						.AutoHeight()
@@ -315,7 +307,33 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 									.Text(PrintfToText(TEXT("Precomputed Volumetric Lightmap Data: %i"), ESL::Editor::Utils::GetLevelPrecomputedVolumetricLightmapBuildDataNum(LevelItem->MapBuildData.Get()))),
 									"LevelPrecomputedVolumetricLightmapBuildData entries count. \"Data for a Volumetric Lightmap, built during import from Lightmass.\"")
 						]
-					
+					// LightBuildData
+					+SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							GenerateWorldStatsTextBlock(
+								STextBlock::FArguments()
+									.Text(PrintfToText(TEXT("Lights Data: %i"), ESL::Editor::Utils::GetLightBuilDataNum(LevelItem->MapBuildData.Get()))),
+									"LightBuildData entries count.")
+						]
+					// ReflectionCaptureBuildData
+					+SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							GenerateWorldStatsTextBlock(
+								STextBlock::FArguments()
+									.Text(PrintfToText(TEXT("Reflection Captures Data: %i"), ESL::Editor::Utils::GetReflectionCaptureBuildDataNum(LevelItem->MapBuildData.Get()))),
+									"ReflectionCaptureBuildData entries count.")
+						]
+					// SkyAtmosphereBuildData
+					+SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							GenerateWorldStatsTextBlock(
+								STextBlock::FArguments()
+									.Text(PrintfToText(TEXT("Sky Atmosphere Data: %i"), ESL::Editor::Utils::GetSkyAtmosphereBuildDataNum(LevelItem->MapBuildData.Get()))),
+									"SkyAtmosphereBuildData entries count.")
+						]
 			];
 	}
 	else
@@ -541,6 +559,8 @@ void SESLEditorEnhancedStaticLightingDashboard::InvalidateSelectedLevelsLighting
 	----------------------------------------------------------------------------*/
 void SESLEditorEnhancedStaticLightingDashboard::OnLoadedWorldChanged(UWorld* NewWorld)
 {
+	OpenedLevelsStat.Empty();
+	
 	if (IsValid(NewWorld))
 	{
 		OnLevelsChangedHandle = NewWorld->OnLevelsChanged().AddRaw(this, &ThisClass::OnLevelsChanged);
@@ -680,12 +700,23 @@ void SESLEditorEnhancedStaticLightingDashboard::RefreshWorldStats()
 	RefreshLevelsList();
 }
 
-TSharedRef<SExpandableArea> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalWorldStatsEntry_Area(TSharedRef<SWidget> HeaderWidget, TSharedRef<SWidget> BodyWidget)
+TSharedRef<SExpandableArea> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalWorldStatsEntry_Area(const ULevel* InLevel, TSharedRef<SWidget> HeaderWidget, TSharedRef<SWidget> BodyWidget)
 {
 	return SNew(SExpandableArea)
-		.InitiallyCollapsed(true)
+		.InitiallyCollapsed(!OpenedLevelsStat.Contains(InLevel))
 		.AllowAnimatedTransition(true)
 		.Padding(FMargin(5))
+		.OnAreaExpansionChanged_Lambda([this, InLevel] (bool InState)
+		{
+			if (InState)
+			{
+				OpenedLevelsStat.Add(InLevel);
+			}
+			else
+			{
+				OpenedLevelsStat.Remove(InLevel);
+			}
+		})
 		.HeaderContent()
 		[
 			HeaderWidget

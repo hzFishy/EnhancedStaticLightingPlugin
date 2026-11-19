@@ -34,6 +34,7 @@ protected:
 	TSharedPtr<SListView<ULevel*>> WorldLevelsTableRow;
 	
 	TArray<ULevel*> LevelArrayCopy;
+	TSet<TObjectKey<ULevel>> OpenedLevelsStat;
 	
 	
 	/*----------------------------------------------------------------------------
@@ -105,7 +106,7 @@ protected:
 	void RefreshWorldStats();
 
 	/** Utils function to generate a SExpandableArea for the world stats */
-	TSharedRef<SExpandableArea> GenerateGlobalWorldStatsEntry_Area(TSharedRef<SWidget> HeaderWidget, TSharedRef<SWidget> BodyWidget);
+	TSharedRef<SExpandableArea> GenerateGlobalWorldStatsEntry_Area(const ULevel* InLevel, TSharedRef<SWidget> HeaderWidget, TSharedRef<SWidget> BodyWidget);
 	
 	FMargin GenerateGlobalWorldStatsEntry_EntryPadding(int32 Depth);
 	

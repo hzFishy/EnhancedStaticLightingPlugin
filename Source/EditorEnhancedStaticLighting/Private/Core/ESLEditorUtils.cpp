@@ -8,14 +8,20 @@
 using FMeshBuildDataType = TMap<FGuid, FMeshMapBuildData>;
 DEFINE_PRIVATE_MEMBER_ACCESSOR(UMapBuildDataRegistry, MeshBuildData, FMeshBuildDataType);
 
-using FLightComponentBuildDataType = TMap<FGuid, FLightComponentMapBuildData>;
-DEFINE_PRIVATE_MEMBER_ACCESSOR(UMapBuildDataRegistry, LightBuildData, FLightComponentBuildDataType);
-
 using FLevelPrecomputedLightVolumeBuildDataType = TMap<FGuid, FPrecomputedLightVolumeData*>;
 DEFINE_PRIVATE_MEMBER_ACCESSOR(UMapBuildDataRegistry, LevelPrecomputedLightVolumeBuildData, FLevelPrecomputedLightVolumeBuildDataType);
 
 using FLevelPrecomputedVolumetricLightmapBuildDataType = TMap<FGuid, FPrecomputedVolumetricLightmapData*>;
 DEFINE_PRIVATE_MEMBER_ACCESSOR(UMapBuildDataRegistry, LevelPrecomputedVolumetricLightmapBuildData, FLevelPrecomputedVolumetricLightmapBuildDataType);
+
+using FLightComponentBuildDataType = TMap<FGuid, FLightComponentMapBuildData>;
+DEFINE_PRIVATE_MEMBER_ACCESSOR(UMapBuildDataRegistry, LightBuildData, FLightComponentBuildDataType);
+
+using FReflectionCaptureBuildDataType = TMap<FGuid, FReflectionCaptureMapBuildData>;
+DEFINE_PRIVATE_MEMBER_ACCESSOR(UMapBuildDataRegistry, ReflectionCaptureBuildData, FReflectionCaptureBuildDataType);
+
+using FSkyAtmosphereBuildDataType = TMap<FGuid, FSkyAtmosphereMapBuildData>;
+DEFINE_PRIVATE_MEMBER_ACCESSOR(UMapBuildDataRegistry, SkyAtmosphereBuildData, FSkyAtmosphereBuildDataType);
 
 
 namespace ESL::Editor::Utils
@@ -61,6 +67,18 @@ namespace ESL::Editor::Utils
 	int32 GetLevelPrecomputedVolumetricLightmapBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry)
 	{
 		const FLevelPrecomputedVolumetricLightmapBuildDataType& Data = UMapBuildDataRegistry_Private::Get_LevelPrecomputedVolumetricLightmapBuildData(*MapBuildDataRegistry);
+		return Data.Num();
+	}
+
+	int32 GetReflectionCaptureBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry)
+	{
+		const FReflectionCaptureBuildDataType& Data = UMapBuildDataRegistry_Private::Get_ReflectionCaptureBuildData(*MapBuildDataRegistry);
+		return Data.Num();
+	}
+
+	int32 GetSkyAtmosphereBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry)
+	{
+		const FSkyAtmosphereBuildDataType& Data = UMapBuildDataRegistry_Private::Get_SkyAtmosphereBuildData(*MapBuildDataRegistry);
 		return Data.Num();
 	}
 }
