@@ -193,6 +193,7 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateInvalida
 						.HAlign(HAlign_Fill)
 						.InnerSlotPadding(FVector2D(2, 2))
 						.UseAllottedSize(true)
+						.HAlign(HAlign_Center)
 						+SWrapBox::Slot()
 							.Padding(FMargin(5))
 							.HAlign(HAlign_Left)
@@ -274,9 +275,9 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								STextBlock::FArguments()
-									.Text(PrintfToText(TEXT("Quality Level: %s"), *QualityLevelString)),
-									PrintfToText(TEXT("%s"), Quality != ELightingBuildQuality::Quality_MAX 
+								"Quality Level",
+								*QualityLevelString,
+								Printf(TEXT("%s"), Quality != ELightingBuildQuality::Quality_MAX 
 										? TEXT("Quality from CPU computation.") 
 										: TEXT("GPU Lightmass has no quality level, the quality relies on the build parameters.")))
 						]
@@ -285,54 +286,54 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								STextBlock::FArguments()
-									.Text(PrintfToText(TEXT("Meshes Data: %i"), ESL::Editor::Utils::GetMeshBuilDataNum(LevelItem->MapBuildData.Get()))),
-									"MeshBuildData entries count.")
+								"Meshes Data", 
+								Printf(TEXT("%i"), ESL::Editor::Utils::GetMeshBuilDataNum(LevelItem->MapBuildData.Get())),
+								"MeshBuildData entries count.")
 						]
 					// LevelPrecomputedLightVolumeBuildData
 					+SVerticalBox::Slot()
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								STextBlock::FArguments()
-									.Text(PrintfToText(TEXT("Precomputed Light Volume Data: %i"), ESL::Editor::Utils::GetLevelPrecomputedLightVolumeBuildDataNum(LevelItem->MapBuildData.Get()))),
-									"LevelPrecomputedLightVolumeBuildData entries count. \"Set of volume lighting samples belonging to one streaming level, which can be queried about the lighting at a given position\"")
+								"Precomputed Light Volume Data",
+								Printf(TEXT("%i"), ESL::Editor::Utils::GetLevelPrecomputedLightVolumeBuildDataNum(LevelItem->MapBuildData.Get())),
+								"LevelPrecomputedLightVolumeBuildData entries count. \"Set of volume lighting samples belonging to one streaming level, which can be queried about the lighting at a given position\"")
 						]
 					// LevelPrecomputedVolumetricLightmapBuildData
 					+SVerticalBox::Slot()
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								STextBlock::FArguments()
-									.Text(PrintfToText(TEXT("Precomputed Volumetric Lightmap Data: %i"), ESL::Editor::Utils::GetLevelPrecomputedVolumetricLightmapBuildDataNum(LevelItem->MapBuildData.Get()))),
-									"LevelPrecomputedVolumetricLightmapBuildData entries count. \"Data for a Volumetric Lightmap, built during import from Lightmass.\"")
+								"Precomputed Volumetric Lightmap Data",
+								Printf(TEXT("%i"), ESL::Editor::Utils::GetLevelPrecomputedVolumetricLightmapBuildDataNum(LevelItem->MapBuildData.Get())),
+								"LevelPrecomputedVolumetricLightmapBuildData entries count. \"Data for a Volumetric Lightmap, built during import from Lightmass.\"")
 						]
 					// LightBuildData
 					+SVerticalBox::Slot()
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								STextBlock::FArguments()
-									.Text(PrintfToText(TEXT("Lights Data: %i"), ESL::Editor::Utils::GetLightBuilDataNum(LevelItem->MapBuildData.Get()))),
-									"LightBuildData entries count.")
+								"Lights Data",
+								Printf(TEXT("%i"), ESL::Editor::Utils::GetLightBuilDataNum(LevelItem->MapBuildData.Get())),
+								"LightBuildData entries count.")
 						]
 					// ReflectionCaptureBuildData
 					+SVerticalBox::Slot()
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								STextBlock::FArguments()
-									.Text(PrintfToText(TEXT("Reflection Captures Data: %i"), ESL::Editor::Utils::GetReflectionCaptureBuildDataNum(LevelItem->MapBuildData.Get()))),
-									"ReflectionCaptureBuildData entries count.")
+								"Reflection Captures Data",
+								Printf(TEXT("%i"), ESL::Editor::Utils::GetReflectionCaptureBuildDataNum(LevelItem->MapBuildData.Get())),
+								"ReflectionCaptureBuildData entries count.")
 						]
 					// SkyAtmosphereBuildData
 					+SVerticalBox::Slot()
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								STextBlock::FArguments()
-									.Text(PrintfToText(TEXT("Sky Atmosphere Data: %i"), ESL::Editor::Utils::GetSkyAtmosphereBuildDataNum(LevelItem->MapBuildData.Get()))),
-									"SkyAtmosphereBuildData entries count.")
+								"Sky Atmosphere Data",
+								Printf(TEXT("%i"), ESL::Editor::Utils::GetSkyAtmosphereBuildDataNum(LevelItem->MapBuildData.Get())),
+								"SkyAtmosphereBuildData entries count.")
 						]
 			];
 	}
@@ -344,17 +345,15 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 			[
 				!IsValid(LevelItem->MapBuildData.Get())
 					?
-					GenerateWorldStatsTextBlock(
-						STextBlock::FArguments()
-							.ColorAndOpacity(FColor::Red)
-							.Text(INVTEXT("No Map Build Data Registry")),
-							"No Map Build Data Registry asset was found this level")
+					GenerateWorldStatsTextBlockNoValueWithColor(
+						"No Map Build Data Registry",
+						FColor::Red,
+						"No Map Build Data Registry asset was found this level")
 					:
-					GenerateWorldStatsTextBlock(
-						STextBlock::FArguments()
-							.ColorAndOpacity(FColor::Orange)
-							.Text(INVTEXT("No data")),
-							"The Map Build Data Registry asset is empty and has no valid data to be used")
+					GenerateWorldStatsTextBlockNoValueWithColor(
+						"No data",
+						FColor::Orange,
+						"The Map Build Data Registry asset is empty and has no valid data to be used")
 			];
 	}
 	
@@ -732,26 +731,40 @@ FMargin SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalWorldStatsEntry
 	return FMargin(18 * Depth, 0, 0, 0);
 }
 
-TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs)
+TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsTextBlock(const FString& TitleText, const FString& ValueText)
 {
-	return GenerateWorldStatsTextBlock(TextBlockArgs, INVTEXT(""));
+	return GenerateWorldStatsTextBlock(TitleText, ValueText, "");
 }
 
-TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FString& QuestionToolTipText)
+TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsTextBlock(const FString& TitleText, const FString& ValueText,const FString& TitleToolTipText)
 {
-	return GenerateWorldStatsTextBlock(TextBlockArgs, FText::FromString(QuestionToolTipText));
+	return GenerateWorldStatsTextBlockWithColor(TitleText, FColor::Yellow, ValueText, TitleToolTipText);
 }
 
-TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FText& QuestionToolTipText)
+TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsTextBlockNoValueWithColor(const FString& TitleText, FColor TitleColor, const FString& TitleToolTipText)
+{
+	return GenerateWorldStatsTextBlockWithColor(TitleText, FColor::Yellow, "", TitleToolTipText);
+}
+
+TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsTextBlockWithColor(const FString& TitleText, FColor TitleColor, const FString& ValueText, const FString& TitleToolTipText)
 {
 	TSharedPtr<SImage> TooltipImageWidget;
 	
 	TSharedRef<SHorizontalBox> Wrapper = SNew(SHorizontalBox)
 		+SHorizontalBox::Slot()
-			.FillWidth(1)
 			.HAlign(HAlign_Left)
+			.AutoWidth()
 			[
-				SArgumentNew(TextBlockArgs, STextBlock)
+				SNew(STextBlock)
+					.Text(FText::FromString(TitleText + ": "))
+					.ColorAndOpacity(TitleColor)
+			]
+		+SHorizontalBox::Slot()
+			.HAlign(HAlign_Left)
+			.AutoWidth()
+			[
+				SNew(STextBlock)
+					.Text(FText::FromString(ValueText))
 			]
 		+SHorizontalBox::Slot()
 			.AutoWidth()
@@ -760,17 +773,18 @@ TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStat
 					.Size(FVector2D(10, 0))
 			]
 		+SHorizontalBox::Slot()
-			.AutoWidth()
+			.FillWidth(1)
 			.HAlign(HAlign_Right)
 			[
 				SAssignNew(TooltipImageWidget, SImage)
 					.Image(QuestionHelpIcon.GetIcon())
 			];
 	
-	if (!QuestionToolTipText.IsEmpty())
+	if (!TitleToolTipText.IsEmpty())
 	{
-		TooltipImageWidget->SetToolTipText(QuestionToolTipText);
+		TooltipImageWidget->SetToolTipText(FText::FromString(TitleToolTipText));
 	}
 	
 	return Wrapper;
 }
+

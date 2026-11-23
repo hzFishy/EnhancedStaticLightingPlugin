@@ -11,6 +11,7 @@
 #include "Components/ReflectionCaptureComponent.h"
 #include "Core/ESLEditorUtils.h"
 #include "Engine/MapBuildDataRegistry.h"
+#include "Rendering/StaticLightingSystemInterface.h"
 #include "Subsystems/EditorAssetSubsystem.h"
 
 	
@@ -29,12 +30,32 @@ void UESLEditorEnhancedStaticLightingSubsystem::Initialize(FSubsystemCollectionB
 	OnMapLoadHandle = FEditorDelegates::OnMapLoad.AddUObject(this, &ThisClass::OnMapLoad);
 	OnMapOpenedHandle = FEditorDelegates::OnMapOpened.AddUObject(this, &ThisClass::OnMapOpened);
 	
-	// listen for mesh invalidation
-	// listen for light invalidation
 	OnEndObjectMovementHandle = GEditor->OnEndObjectMovement().AddUObject(this, &ThisClass::OnEndObjectMovement);
 	
 	OnCPULightingBuildFailedHandle = FEditorDelegates::OnLightingBuildFailed.AddUObject(this, &ThisClass::OnCPULightingBuildFailed);
 	OnCPULightingBuildSucceededHandle = FEditorDelegates::OnLightingBuildSucceeded.AddUObject(this, &ThisClass::OnCPULightingBuildSucceeded);
+	
+	// listen for mesh invalidation and light invalidation
+	FStaticLightingSystemInterface::OnPrimitiveComponentUnregistered.AddLambda([this] (UPrimitiveComponent* PrimitiveComponent)
+	{
+		if (!GetWorld()->ContainsActor(PrimitiveComponent->GetOwner())) { return; }
+		UE_LOGFMT(LogTemp, Warning, "Unregister prim: {0}", PrimitiveComponent->GetOwner()->GetActorLabel());
+	});
+	FStaticLightingSystemInterface::OnPrimitiveComponentRegistered.AddLambda([this] (UPrimitiveComponent* PrimitiveComponent)
+	{
+		if (!GetWorld()->ContainsActor(PrimitiveComponent->GetOwner())) { return; }
+		UE_LOGFMT(LogTemp, Warning, "Register prim: {0}", PrimitiveComponent->GetOwner()->GetActorLabel());
+	});
+	FStaticLightingSystemInterface::OnLightComponentRegistered.AddLambda([this] (ULightComponentBase* LightComponentBase)
+	{
+		if (!GetWorld()->ContainsActor(LightComponentBase->GetOwner())) { return; }
+		UE_LOGFMT(LogTemp, Warning, "Register light: {0}", LightComponentBase->GetOwner()->GetActorLabel());
+	});
+	FStaticLightingSystemInterface::OnLightComponentUnregistered.AddLambda([this] (ULightComponentBase* LightComponentBase)
+	{
+		if (!GetWorld()->ContainsActor(LightComponentBase->GetOwner())) { return; }
+		UE_LOGFMT(LogTemp, Warning, "Unregister light: {0}", LightComponentBase->GetOwner()->GetActorLabel());
+	});
 }
 
 void UESLEditorEnhancedStaticLightingSubsystem::Deinitialize()
@@ -376,26 +397,41 @@ void UESLEditorEnhancedStaticLightingSubsystem::OnMapOpened(const FString& Filen
 void UESLEditorEnhancedStaticLightingSubsystem::OnActorSpawned(AActor* Actor)
 {
 	// check what we are spawning
-	// if we spawn a static mesh we should check if any sttaic lights is overlapping it
+	// if we spawn a static mesh we should check if any static lights is overlapping it
 	// if its a light we need to check if ny mesh can be affected
 }
 
 void UESLEditorEnhancedStaticLightingSubsystem::OnEndObjectMovement(UObject& Object)
 {
-	if (GWorld->IsGameWorld()) { return; }
+	UWorld* World = GetCurrentWorld();
+	if (World->IsGameWorld()) { return; }
 	
-	if (auto* StaticMeshComponent = Cast<UStaticMeshComponent>(&Object))
+	AActor* Actor = Cast<AActor>(&Object);
+	if (!IsValid(Actor)) { return; }
+	
+	if (!World->ContainsActor(Actor)) { return; }
+	
+	TInlineComponentArray<USceneComponent*> SceneComponents;
+	Actor->GetComponents<USceneComponent>(SceneComponents);
+	if (SceneComponents.IsEmpty()) { return; }
+	
+	for (USceneComponent* PrimitiveComponent : SceneComponents)
 	{
-		if (StaticMeshComponent->GetVisibleFlag() && StaticMeshComponent->HasStaticLighting())
+		if (auto* StaticMeshComponent = Cast<UStaticMeshComponent>(PrimitiveComponent))
 		{
-			//StaticMeshComponent->InvalidateLightingCache();
+			if (StaticMeshComponent->IsVisible() && StaticMeshComponent->HasStaticLighting())
+			{
+				// TODO: proper clear
+				StaticMeshComponent->InvalidateLightingCacheDetailed(true, true);
+			}
 		}
-	}
-	else if (auto* LightComponent = Cast<ULightComponent>(&Object))
-	{
-		if (LightComponent->bAffectsWorld && LightComponent->HasStaticLighting())
+		else if (auto* LightComponent = Cast<ULightComponent>(PrimitiveComponent))
 		{
-			//LightComponent->InvalidateLightingCache();
+			if (LightComponent->bAffectsWorld && LightComponent->IsVisible() && LightComponent->HasStaticLighting())
+			{
+				// TODO: proper clear
+				LightComponent->InvalidateLightingCacheDetailed(true, true);
+			}
 		}
 	}
 }

@@ -110,15 +110,24 @@ protected:
 	
 	FMargin GenerateGlobalWorldStatsEntry_EntryPadding(int32 Depth);
 	
-	TSharedRef<SWidget> GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs);
+	TSharedRef<SWidget> GenerateWorldStatsTextBlock(const FString& TitleText, const FString& ValueText);
 	
-	TSharedRef<SWidget> GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FString& QuestionToolTipText);
+	TSharedRef<SWidget> GenerateWorldStatsTextBlock(const FString& TitleText, const FString& ValueText, const FString& TitleToolTipText);
 	
-	TSharedRef<SWidget> GenerateWorldStatsTextBlock(STextBlock::FArguments& TextBlockArgs, const FText& QuestionToolTipText);
+	TSharedRef<SWidget> GenerateWorldStatsTextBlockNoValueWithColor(const FString& TitleText, FColor TitleColor, const FString& TitleToolTipText);
+	
+	TSharedRef<SWidget> GenerateWorldStatsTextBlockWithColor(const FString& TitleText, FColor TitleColor, const FString& ValueText, const FString& TitleToolTipText);
+	
 	
 	template <typename... Types>
 	FText PrintfToText(UE::Core::TCheckedFormatString<TCHAR, Types...> Fmt, Types... Args)
 	{
 		return FText::FromString(FString::Printf(Fmt, Args...));
+	}
+	
+	template <typename... Types>
+	FString Printf(UE::Core::TCheckedFormatString<TCHAR, Types...> Fmt, Types... Args)
+	{
+		return FString::Printf(Fmt, Args...);
 	}
 };
