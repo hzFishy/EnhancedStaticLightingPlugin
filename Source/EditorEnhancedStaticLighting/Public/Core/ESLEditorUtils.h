@@ -24,4 +24,6 @@ namespace ESL::Editor::Utils
 	int32 GetReflectionCaptureBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
 	
 	int32 GetSkyAtmosphereBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
+	
+	void DetaildLightComponentDebugDraw(ULightComponentBase* LightComponent, FColor Color, float Time, float Thickness = 2, uint8 DepthPriority = 0, uint32 BatchId = 0);
 }

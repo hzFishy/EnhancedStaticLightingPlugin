@@ -1,10 +1,10 @@
 ﻿// By hzFishy - 2026 - Do whatever you want with it.
 
 
-#include "Core//ESLEditorEnhancedStaticLightingSubsystem.h"
-
+#include "Core/ESLEditorEnhancedStaticLightingSubsystem.h"
 #include "ComponentRecreateRenderStateContext.h"
 #include "GPULightmassSettings.h"
+#include "Selection.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Components/LightComponent.h"
@@ -13,12 +13,15 @@
 #include "Engine/MapBuildDataRegistry.h"
 #include "Rendering/StaticLightingSystemInterface.h"
 #include "Subsystems/EditorAssetSubsystem.h"
+#include "ThirdParty/FUDraw.h"
+#include "ThirdParty/FUOrientedBox.h"
 
 	
 	/*----------------------------------------------------------------------------
 		Defaults
 	----------------------------------------------------------------------------*/
-UESLEditorEnhancedStaticLightingSubsystem::UESLEditorEnhancedStaticLightingSubsystem()
+UESLEditorEnhancedStaticLightingSubsystem::UESLEditorEnhancedStaticLightingSubsystem():
+	CurrentDebugDrawAffectingChainBatchId(0)
 {}
 
 void UESLEditorEnhancedStaticLightingSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -95,7 +98,7 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateAllLevelsLightingBaked
 		{
 			// Invalidate static lighting for normal levels and all lighting scenarios
 			Level->ReleaseRenderingResources();
-
+			
 			if (Level->MapBuildData)
 			{
 				Level->MapBuildData->InvalidateStaticLighting(World, false, nullptr);
@@ -215,7 +218,7 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateSpecificLevelsLighting
 			if (Levels.Contains(Level) && (!Level->bIsLightingScenario || Level == LightingScenario))
 			{
 				Level->ReleaseRenderingResources();
-
+				
 				if (Level->MapBuildData)
 				{
 					Level->MapBuildData->InvalidateStaticLighting(World, false, &BuildDataResourcesToKeep);
@@ -253,6 +256,115 @@ void UESLEditorEnhancedStaticLightingSubsystem::InvalidateSpecificLevelsLighting
 	OnInvalidatedDataDelegate.Broadcast();
 }
 
+void UESLEditorEnhancedStaticLightingSubsystem::DebugDrawAffectingChain_FromSelection()
+{
+	TArray<AActor*> SelectedActors;
+	GEditor->GetSelectedActors()->GetSelectedObjects(SelectedActors);
+	
+	TArray<UActorComponent*> SelectedComponents;
+	GEditor->GetSelectedComponents()->GetSelectedObjects(SelectedComponents);
+	
+	if (SelectedActors.IsEmpty() && SelectedComponents.IsEmpty())
+	{
+		ESL::Editor::Utils::OpenDefaultWarningDialogWindow("No actors or components are currently selected", EAppMsgType::Ok);
+		return;
+	}
+	
+	TArray<ULevel*> ConsideredLevels;
+	
+	TArray<ULightComponent*> LightComponentFounds;
+	LightComponentFounds.Reserve(SelectedActors.Num() + SelectedComponents.Num());
+
+	for (auto* SelectedActor : SelectedActors)
+	{
+		TArray<ULightComponent*> ActorLightComponents;
+		SelectedActor->GetComponents(ActorLightComponents);
+		
+		for (ULightComponent* LightComponent : ActorLightComponents)
+		{
+			LightComponentFounds.AddUnique(LightComponent);
+			ConsideredLevels.AddUnique(SelectedActor->GetLevel());
+		}
+	}
+	
+	for (auto* SelectedComponent : SelectedComponents)
+	{
+		if (auto* LightComponent = Cast<ULightComponent>(SelectedComponent))
+		{
+			LightComponentFounds.AddUnique(LightComponent);
+			ConsideredLevels.AddUnique(LightComponent->GetOwner()->GetLevel());
+		}
+	}
+	
+	ClearDebugDrawAffectingChain();
+	CurrentDebugDrawAffectingChainBatchId = DebugDrawAffectingChain_FromLightComponents(ConsideredLevels, LightComponentFounds);
+}
+
+uint32 UESLEditorEnhancedStaticLightingSubsystem::DebugDrawAffectingChain_FromLightComponents(const TArray<ULevel*>& Levels, const TArray<ULightComponent*>& LightComponents)
+{
+	ESL::Editor::FESLAffectingChainQuery ChainQuery;
+	PrepareQueryBakedLightDataChain(Levels, LightComponents, ChainQuery);
+	
+	if (!ChainQuery.InputData.IsValid())
+	{
+		return 0;
+	}
+	
+	if (ChainQuery.InputData.HasAnyLevelLightingBakedData())
+	{
+		GetBakedLightDataChain_FromLightComponents(LightComponents, ChainQuery);
+	}
+	else
+	{
+		ESL::Editor::Utils::OpenDefaultWarningDialogWindow("No selected components have baked light data", EAppMsgType::Ok);
+	}
+	
+	uint32 NewBatchID = FMath::RandRange(1, TNumericLimits<uint32>::Max());
+	
+	for (auto* AffectedPrimitive : ChainQuery.OutputData.AffectedPrimitives)
+	{
+		FU::Utils::FFUOrientedBox(AffectedPrimitive).DrawDebug(
+			GetCurrentWorld(),
+			FColor::Cyan,
+			-1,
+			2,
+			1,
+			NewBatchID
+		);
+	}
+	
+	for (auto& [AffectingLight, AffectedPrimitives] : ChainQuery.OutputData.AffectingLights)
+	{
+		ESL::Editor::Utils::DetaildLightComponentDebugDraw(AffectingLight, FColor::Magenta, -1, 2, 0, NewBatchID);
+		
+		for (auto* AffectedPrimitive : AffectedPrimitives)
+		{
+			FU::Draw::DrawDebugLine(
+				GetCurrentWorld(),
+				AffectingLight->GetComponentLocation(),
+				AffectedPrimitive->GetComponentLocation(),
+				FColor::Red,
+				-1,
+				2,
+				NewBatchID
+			);
+		}
+	}
+	
+	return NewBatchID;
+}
+
+void UESLEditorEnhancedStaticLightingSubsystem::ClearDebugDrawAffectingChain()
+{
+	if (CurrentDebugDrawAffectingChainBatchId == 0)
+	{
+		return;
+	}
+	
+	FU::Draw::ClearDrawDebugGroup(GetCurrentWorld(), CurrentDebugDrawAffectingChainBatchId);
+	CurrentDebugDrawAffectingChainBatchId = 0;
+}
+
 	
 	/*----------------------------------------------------------------------------
 		Utils
@@ -276,7 +388,7 @@ bool UESLEditorEnhancedStaticLightingSubsystem::DoesAnyLevelHaveLightingBakedDat
 		auto* Level = World->GetLevel(LevelIndex);
 		if (IsValid(Level))
 		{
-			if (IsValid(Level->MapBuildData.Get()) && Level->MapBuildData->IsLightingValid(CurrentWorld->GetFeatureLevel()))
+			if (IsValid(Level->MapBuildData.Get()) && Level->MapBuildData->IsLightingValid(World->GetFeatureLevel()))
 			{
 				return true;
 			}
@@ -292,35 +404,37 @@ void UESLEditorEnhancedStaticLightingSubsystem::GatherBuildDataResourcesToKeep(c
 	if (InLevel && LightingScenario)
 	{
 		BuildDataResourcesToKeep.Add(InLevel->LevelBuildDataId);
-
+		
 		for (const AActor* Actor : InLevel->Actors)
 		{
-			if (!Actor) // Skip null actors
+			// Skip invalid actors
+			if (!IsValid(Actor))
 			{
 				continue;
 			}
-
+			
 			for (const UActorComponent* Component : Actor->GetComponents())
 			{
-				if (!Component) // Skip null components
+				// Skip invalid components
+				if (!IsValid(Component))
 				{
 					continue;
 				}
-
+				
 				const UPrimitiveComponent* PrimitiveComponent = Cast<UPrimitiveComponent>(Component);
 				if (PrimitiveComponent)
 				{
 					PrimitiveComponent->AddMapBuildDataGUIDs(BuildDataResourcesToKeep);
 					continue;
 				}
-
+				
 				const ULightComponent* LightComponent = Cast<ULightComponent>(Component);
 				if (LightComponent)
 				{
 					BuildDataResourcesToKeep.Add(LightComponent->LightGuid);
 					continue;
 				}
-
+				
 				const UReflectionCaptureComponent* ReflectionCaptureComponent = Cast<UReflectionCaptureComponent>(Component);
 				if (ReflectionCaptureComponent)
 				{
@@ -361,6 +475,183 @@ bool UESLEditorEnhancedStaticLightingSubsystem::DeleteMapBuildDataRegistryForLev
 	return false;
 }
 
+void UESLEditorEnhancedStaticLightingSubsystem::GetBakedLightDataChain_FromLightComponents(const TArray<ULightComponent*>& SourceLightComponents, ESL::Editor::FESLAffectingChainQuery& AffectingChainQuery) const
+{
+	// process source lights
+	for (auto* LightComponent : SourceLightComponents)
+	{
+		// mark this light as processed
+		AffectingChainQuery.CacheData.ProcessedAffectingLights.Emplace(LightComponent);
+		
+		// mark this light as affecting other primitives
+		AffectingChainQuery.OutputData.AffectingLights.Add(LightComponent);
+	}
+	
+	// get any primitive affected by the lights
+	// iterate all considered primitives in the level but exclude already processed primitives
+	TSet<UPrimitiveComponent*> ConsideredPrimitives = AffectingChainQuery.InputData.AllPrimitives.Difference(AffectingChainQuery.CacheData.ProcessedAffectedPrimitives);
+	
+	if (ConsideredPrimitives.IsEmpty())
+	{
+		return;
+	}
+	
+	TArray<UPrimitiveComponent*> AffectedPrimitives;
+	
+	for (UPrimitiveComponent* PrimitiveComponent : ConsideredPrimitives)
+	{
+		for (auto* LightComponent : SourceLightComponents)
+		{
+			if (LightComponent->AffectsBounds(PrimitiveComponent->Bounds))
+			{
+				// mark this primitive as processed
+				AffectingChainQuery.CacheData.ProcessedAffectedPrimitives.Emplace(PrimitiveComponent);
+				// mark this primitive as affected by other lights
+				AffectingChainQuery.OutputData.AffectedPrimitives.Emplace(PrimitiveComponent);
+				
+				// add the primitive to the list of affected prims per lights
+				auto& PairedPrimitives = AffectingChainQuery.OutputData.AffectingLights.FindOrAdd(LightComponent);
+				PairedPrimitives.AddUnique(PrimitiveComponent);
+				
+				AffectedPrimitives.Emplace(PrimitiveComponent);
+			}
+		}
+	}
+	
+	// iterate all unprocessed lights and see if there is anyone that affects the found primitives
+	TArray<ULightComponent*> NestedAffectingLightComponents;
+	NestedAffectingLightComponents.Reserve(AffectingChainQuery.InputData.AllLights.Num() / 4);
+	
+	TSet<ULightComponent*> NestedConsideredLights = AffectingChainQuery.InputData.AllLights.Difference(AffectingChainQuery.CacheData.ProcessedAffectingLights);
+	
+	if (NestedConsideredLights.IsEmpty())
+	{
+		return;
+	}
+	
+	for (ULightComponent* NestedConsideredLight : NestedConsideredLights)
+	{
+		for (auto* AffectedPrimitive : AffectedPrimitives)
+		{
+			if (NestedConsideredLight->AffectsBounds(AffectedPrimitive->Bounds))
+			{
+				NestedAffectingLightComponents.Emplace(NestedConsideredLight);
+			}
+		}
+	}
+	
+	if (!NestedAffectingLightComponents.IsEmpty())
+	{
+		GetBakedLightDataChain_FromLightComponents(NestedAffectingLightComponents, AffectingChainQuery);
+	}
+}
+
+void UESLEditorEnhancedStaticLightingSubsystem::GetBakedLightDataChain_FromPrimitiveComponent(TArray<UPrimitiveComponent*> PrimitiveComponents, ESL::Editor::FESLAffectingChainQuery& AffectingChainQuery) const
+{
+		
+	//TODO: impl
+}
+
+template <std::derived_from<USceneComponent> ComponentType>
+void UESLEditorEnhancedStaticLightingSubsystem::PrepareQueryBakedLightDataChain(const TArray<ULevel*>& Levels, const TArray<ComponentType*>& RootComponents, ESL::Editor::FESLAffectingChainQuery& AffectingChainQuery) const
+{
+	AffectingChainQuery.InputData.ConsideredLevels = Levels;
+
+	AffectingChainQuery.InputData.RootSceneComponents.Reserve(RootComponents.Num());
+	for (auto* Component : RootComponents)
+	{
+		if (Component->IsPrecomputedLightingValid())
+		{
+			AffectingChainQuery.InputData.RootSceneComponents.Add(Component);
+		}
+	}
+	
+	if (AffectingChainQuery.InputData.RootSceneComponents.IsEmpty())
+	{
+		return;
+	}
+	
+	AffectingChainQuery.InputData.AllPrimitives.Reserve(50);
+	for (auto It = TObjectIterator<UPrimitiveComponent>(EObjectFlags::RF_ClassDefaultObject | EObjectFlags::RF_ArchetypeObject | RF_MirroredGarbage); It; ++It)
+	{
+		UPrimitiveComponent* PrimitiveComponent = *It;
+		check(IsValid(PrimitiveComponent))
+		check(PrimitiveComponent->IsRegistered())
+		
+		if (AffectingChainQuery.InputData.RootSceneComponents.Contains(PrimitiveComponent))
+		{
+			continue;
+		}
+		
+		AActor* Actor = PrimitiveComponent->GetOwner();
+		
+		// ignore invalid actors
+		if (!IsValid(Actor))
+		{
+			continue;
+		}
+		
+		// filter using the given levels
+		if (!Levels.Contains(Actor->GetLevel()))
+		{
+			continue;
+		}		
+		
+		// we only consider baked primitives
+		if (!PrimitiveComponent->IsPrecomputedLightingValid())
+		{
+			continue;
+		}
+		
+		// TODO: add option to ignore hidden actors/component
+		
+		AffectingChainQuery.InputData.AllPrimitives.Emplace(PrimitiveComponent);
+	}
+	
+	AffectingChainQuery.InputData.AllLights.Reserve(50);
+	for (auto It = TObjectIterator<ULightComponent>(EObjectFlags::RF_ClassDefaultObject | EObjectFlags::RF_ArchetypeObject | RF_MirroredGarbage); It; ++It)
+	{
+		ULightComponent* LightComponent = *It;
+		check(IsValid(LightComponent))
+		check(LightComponent->IsRegistered())
+		
+		if (AffectingChainQuery.InputData.RootSceneComponents.Contains(LightComponent))
+		{
+			continue;
+		}
+		
+		AActor* Actor = LightComponent->GetOwner();
+		
+		// ignore invalid actors
+		if (!IsValid(Actor))
+		{
+			continue;
+		}
+		
+		// filter using the given levels
+		if (!Levels.Contains(Actor->GetLevel()))
+		{
+			continue;
+		}
+		
+		// we only consider baked lights
+		if (!LightComponent->IsPrecomputedLightingValid())
+		{
+			continue;
+		}
+		
+		// TODO: add option to ignore hidden actors/component
+		
+		AffectingChainQuery.InputData.AllLights.Emplace(LightComponent);
+	}
+	
+	// reserve some minimal memory, beware that all found primitives and lights will not be considered when we will iterate the affect chain.
+	AffectingChainQuery.CacheData.ProcessedAffectedPrimitives.Reserve(20 + AffectingChainQuery.InputData.AllPrimitives.Num() / 2);
+	AffectingChainQuery.CacheData.ProcessedAffectingLights.Reserve(20 + AffectingChainQuery.InputData.AllLights.Num() / 2);
+	AffectingChainQuery.OutputData.AffectedPrimitives.Reserve(20 + AffectingChainQuery.InputData.AllPrimitives.Num() / 2);
+	AffectingChainQuery.OutputData.AffectingLights.Reserve(20 + AffectingChainQuery.InputData.AllLights.Num() / 2);
+}
+
 	
 	/*----------------------------------------------------------------------------
 		Callbacks
@@ -399,6 +690,8 @@ void UESLEditorEnhancedStaticLightingSubsystem::OnActorSpawned(AActor* Actor)
 	// check what we are spawning
 	// if we spawn a static mesh we should check if any static lights is overlapping it
 	// if its a light we need to check if ny mesh can be affected
+	
+	//TODO: impl
 }
 
 void UESLEditorEnhancedStaticLightingSubsystem::OnEndObjectMovement(UObject& Object)
@@ -422,7 +715,7 @@ void UESLEditorEnhancedStaticLightingSubsystem::OnEndObjectMovement(UObject& Obj
 			if (StaticMeshComponent->IsVisible() && StaticMeshComponent->HasStaticLighting())
 			{
 				// TODO: proper clear
-				StaticMeshComponent->InvalidateLightingCacheDetailed(true, true);
+				//StaticMeshComponent->InvalidateLightingCacheDetailed(true, true);
 			}
 		}
 		else if (auto* LightComponent = Cast<ULightComponent>(PrimitiveComponent))
@@ -430,7 +723,7 @@ void UESLEditorEnhancedStaticLightingSubsystem::OnEndObjectMovement(UObject& Obj
 			if (LightComponent->bAffectsWorld && LightComponent->IsVisible() && LightComponent->HasStaticLighting())
 			{
 				// TODO: proper clear
-				LightComponent->InvalidateLightingCacheDetailed(true, true);
+				//LightComponent->InvalidateLightingCacheDetailed(true, true);
 			}
 		}
 	}

@@ -3,6 +3,7 @@
 #include "Core/ESLEditorEnhancedStaticLightingDashboard.h"
 #include "SlateOptMacros.h"
 #include "SNegativeActionButton.h"
+#include "SPositiveActionButton.h"
 #include "Core/ESLEditorEnhancedStaticLightingSubsystem.h"
 #include "Core/ESLEditorUtils.h"
 #include "Engine/Font.h"
@@ -16,6 +17,7 @@
 namespace ESL::Editor
 {
 	inline FName DashboardName_GlobalLevelTab = "ESLDashboard_GlobalLevelTab";
+	inline FName DashboardName_DetailsTab = "ESLDashboard_DetailsTab";
 	inline FName DashboardName_InvalidateTab = "ESLDashboard_InvalidateTab";
 }
 
@@ -62,7 +64,7 @@ void SESLEditorEnhancedStaticLightingDashboard::Construct(const FArguments& InAr
 		TabManager->SetOnPersistLayout(FTabManager::FOnPersistLayout::CreateLambda(PersistLayout));
 		
 		TabManagerLayout.Reset();
-		TabManagerLayout = FTabManager::NewLayout("EnhancedStaticLightingDashboard_V0");
+		TabManagerLayout = FTabManager::NewLayout("EnhancedStaticLightingDashboard_V3");
 		
 		InParentTab->SetOnTabClosed(SDockTab::FOnTabClosedCallback::CreateLambda([this] (TSharedRef<SDockTab> ClosedTab)
 		{
@@ -88,10 +90,21 @@ void SESLEditorEnhancedStaticLightingDashboard::Construct(const FArguments& InAr
 			ESL::Editor::DashboardName_GlobalLevelTab, 
 			FOnSpawnTab::CreateRaw(this, &SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalLevelTab)
 		);
-		GlobalLevelTabEntry.SetDisplayName(INVTEXT("Level Data"));
+		GlobalLevelTabEntry.SetDisplayName(INVTEXT("World Data"));
 		GlobalLevelTabEntry.SetIcon(FSlateIcon(FAppStyle::Get().GetStyleSetName(), "LevelEditor.Tabs.WorldBrowser"));
 		GlobalLevelTabEntry.SetCanSidebarTab(false);
 		Stack->AddTab(ESL::Editor::DashboardName_GlobalLevelTab, ETabState::OpenedTab);
+		
+		// add details tab
+		TabManager->UnregisterTabSpawner(ESL::Editor::DashboardName_DetailsTab);
+		FTabSpawnerEntry& DetailsTabEntry = TabManager->RegisterTabSpawner(
+			ESL::Editor::DashboardName_DetailsTab, 
+			FOnSpawnTab::CreateRaw(this, &SESLEditorEnhancedStaticLightingDashboard::GenerateDetailsTab)
+		);
+		DetailsTabEntry.SetDisplayName(INVTEXT("Level Data"));
+		DetailsTabEntry.SetIcon(FSlateIcon(FAppStyle::Get().GetStyleSetName(), "LevelEditor.Tabs.Details"));
+		DetailsTabEntry.SetCanSidebarTab(false);
+		Stack->AddTab(ESL::Editor::DashboardName_DetailsTab, ETabState::OpenedTab);
 		
 		// add invalidate tab
 		TabManager->UnregisterTabSpawner(ESL::Editor::DashboardName_InvalidateTab);
@@ -177,6 +190,72 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalLe
 	return DockTab;
 }
 
+TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateDetailsTab(const FSpawnTabArgs& Args)
+{
+	return SNew(SDockTab)
+		.CanEverClose(false)
+		.ContentPadding(FMargin(2))
+		.TabRole(PanelTab)
+		[
+			SNew(SBorder)
+				.BorderImage(GESLOutlineBrush_Tab.Get())
+				[
+					SNew(SVerticalBox)
+						+SVerticalBox::Slot()
+							.Padding(FMargin(5))
+							.HAlign(HAlign_Center)
+							.AutoHeight()
+							[
+								SNew(STextBlock)
+									.Text(INVTEXT("Debug Actions"))
+							]
+						+SVerticalBox::Slot()
+							.Padding(FMargin(5))
+							.HAlign(HAlign_Center)
+							.AutoHeight()
+							[
+								SNew(SSpacer)
+									.Size(FVector2D(2, 10))
+							]
+						+SVerticalBox::Slot()
+							.Padding(FMargin(5))
+							.HAlign(HAlign_Center)
+							.AutoHeight()
+							[
+								SNew(SWrapBox)
+									.Orientation(Orient_Horizontal)
+									.InnerSlotPadding(FVector2D(2, 2))
+									.UseAllottedSize(true)
+									.HAlign(HAlign_Center)
+									+SWrapBox::Slot()
+										.Padding(FMargin(5))
+										.HAlign(HAlign_Left)
+										[
+											SNew(SActionButton)
+												.Text(INVTEXT("Debug Draw Affecting Chain from selection"))
+												.OnClicked_Lambda([this] ()
+												{
+													DebugDrawAffectingChain_FromSelection();
+													return FReply::Handled();
+												})
+										]
+									+SWrapBox::Slot()
+										.Padding(FMargin(5))
+										.HAlign(HAlign_Left)
+										[
+											SNew(SActionButton)
+												.Text(INVTEXT("Clear Latest Debug Draw Affecting Chain"))
+												.OnClicked_Lambda([this] ()
+												{
+													ClearLatestDebugDrawAffectingChain();
+													return FReply::Handled();
+												})
+										]
+							]
+				]
+		];
+}
+
 TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateInvalidationTab(const FSpawnTabArgs& Args)
 {
 	return SNew(SDockTab)
@@ -190,7 +269,6 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateInvalida
 				[
 					SNew(SWrapBox)
 						.Orientation(Orient_Horizontal)
-						.HAlign(HAlign_Fill)
 						.InnerSlotPadding(FVector2D(2, 2))
 						.UseAllottedSize(true)
 						.HAlign(HAlign_Center)
@@ -552,6 +630,16 @@ void SESLEditorEnhancedStaticLightingDashboard::InvalidateSelectedLevelsLighting
 	}
 }
 
+void SESLEditorEnhancedStaticLightingDashboard::DebugDrawAffectingChain_FromSelection()
+{
+	StaticLightingSubsystem->DebugDrawAffectingChain_FromSelection();
+}
+
+void SESLEditorEnhancedStaticLightingDashboard::ClearLatestDebugDrawAffectingChain()
+{
+	StaticLightingSubsystem->ClearDebugDrawAffectingChain();
+}
+
 	
 	/*----------------------------------------------------------------------------
 		Callbacks
@@ -676,27 +764,36 @@ void SESLEditorEnhancedStaticLightingDashboard::NotifyUser(const FString& Notifi
 
 void SESLEditorEnhancedStaticLightingDashboard::RefreshLevelsList()
 {
+	const TArray<ULevel*> OldLevels = LevelArrayCopy;
 	LevelArrayCopy.Empty();
-	LevelArrayCopy = GetWorld()->GetLevels();
 	
-	if (WorldLevelsTableRow.IsValid())
+	if (UWorld* World = GetWorld())
 	{
-		WorldLevelsTableRow->RebuildList();
+		LevelArrayCopy = World->GetLevels();
+		
+		if (LevelArrayCopy != OldLevels)
+		{
+			if (WorldLevelsTableRow.IsValid())
+			{
+				WorldLevelsTableRow->RebuildList();
+			}
+		}
 	}
 }
 
 void SESLEditorEnhancedStaticLightingDashboard::RefreshWorldStats()
 {
-	UWorld* World = GetWorld();
-	
-	if (WorldStatsTextBlock.IsValid())
+	if (UWorld* World = GetWorld())
 	{
-		WorldStatsTextBlock->SetText(FText::FromString(FString::Printf(
-			TEXT("World stats (%s)"), 
-			*ESL::Editor::Utils::WorldPersistentLevelToString(World)
-		)));
+		if (WorldStatsTextBlock.IsValid())
+		{
+			WorldStatsTextBlock->SetText(FText::FromString(FString::Printf(
+				TEXT("World stats (%s)"), 
+				*ESL::Editor::Utils::WorldPersistentLevelToString(World)
+			)));
+		}
+		RefreshLevelsList();
 	}
-	RefreshLevelsList();
 }
 
 TSharedRef<SExpandableArea> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalWorldStatsEntry_Area(const ULevel* InLevel, TSharedRef<SWidget> HeaderWidget, TSharedRef<SWidget> BodyWidget)

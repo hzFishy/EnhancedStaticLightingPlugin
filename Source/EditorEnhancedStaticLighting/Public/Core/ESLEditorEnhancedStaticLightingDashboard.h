@@ -58,6 +58,8 @@ public:
 protected:
 	TSharedRef<SDockTab> GenerateGlobalLevelTab(const FSpawnTabArgs& Args);
 	
+	TSharedRef<SDockTab> GenerateDetailsTab(const FSpawnTabArgs& Args);
+	
 	TSharedRef<SDockTab> GenerateInvalidationTab(const FSpawnTabArgs& Args);
 	
 	TSharedRef<ITableRow> GenerateGlobalWorldStatsLevelItemRow(ULevel* LevelItem, const TSharedRef<STableViewBase>& OwnerTable);
@@ -72,6 +74,10 @@ protected:
 	void InvalidateAllVisibleLevelsLightingBakedData();
 	
 	void InvalidateSelectedLevelsLightingBakedData();
+	
+	void DebugDrawAffectingChain_FromSelection();
+	
+	void ClearLatestDebugDrawAffectingChain();
 	
 	
 	/*----------------------------------------------------------------------------
