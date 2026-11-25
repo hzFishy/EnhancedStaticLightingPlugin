@@ -32,6 +32,8 @@ protected:
 	
 	TSharedPtr<STextBlock> WorldStatsTextBlock;
 	TSharedPtr<SListView<ULevel*>> WorldLevelsTableRow;
+	TSharedPtr<SCheckBox> DebugDrawAffectingChainFromSelectedLights_AppenDrawCheckBox;
+	TSharedPtr<SCheckBox> DebugDrawAffectingChainFromSelectedPrimitives_AppenDrawCheckBox;
 	
 	TArray<ULevel*> LevelArrayCopy;
 	TSet<TObjectKey<ULevel>> OpenedLevelsStat;
@@ -75,7 +77,9 @@ protected:
 	
 	void InvalidateSelectedLevelsLightingBakedData();
 	
-	void DebugDrawAffectingChain_FromSelection();
+	void DebugDrawAffectingChain_FromSelectedLights();
+	
+	void DebugDrawAffectingChain_FromSelectedPrimitives();
 	
 	void ClearLatestDebugDrawAffectingChain();
 	

@@ -208,6 +208,7 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateDetailsT
 							[
 								SNew(STextBlock)
 									.Text(INVTEXT("Debug Actions"))
+									.ColorAndOpacity(FColor::Orange)
 							]
 						+SVerticalBox::Slot()
 							.Padding(FMargin(5))
@@ -229,15 +230,53 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateDetailsT
 									.HAlign(HAlign_Center)
 									+SWrapBox::Slot()
 										.Padding(FMargin(5))
-										.HAlign(HAlign_Left)
+										.VAlign(VAlign_Center)
 										[
-											SNew(SActionButton)
-												.Text(INVTEXT("Debug Draw Affecting Chain from selection"))
-												.OnClicked_Lambda([this] ()
-												{
-													DebugDrawAffectingChain_FromSelection();
-													return FReply::Handled();
-												})
+											SNew(SVerticalBox)
+												+SVerticalBox::Slot()
+													.VAlign(VAlign_Center)
+													.AutoHeight()
+													[
+														SNew(SActionButton)
+															.Text(INVTEXT("Debug Draw Affecting Chain from selected lights"))
+															.OnClicked_Lambda([this] ()
+															{
+																DebugDrawAffectingChain_FromSelectedLights();
+																return FReply::Handled();
+															})
+													]
+												+SVerticalBox::Slot()
+													.VAlign(VAlign_Center)
+													.AutoHeight()
+													[
+														SAssignNew(DebugDrawAffectingChainFromSelectedLights_AppenDrawCheckBox, SCheckBox)
+															.IsChecked(ECheckBoxState::Unchecked)
+													]
+										]
+									+SWrapBox::Slot()
+										.Padding(FMargin(5))
+										.VAlign(VAlign_Center)
+										[
+											SNew(SVerticalBox)
+												+SVerticalBox::Slot()
+													.VAlign(VAlign_Center)
+													.AutoHeight()
+													[
+														SNew(SActionButton)
+															.Text(INVTEXT("Debug Draw Affecting Chain from selected primitives"))
+															.OnClicked_Lambda([this] ()
+															{
+																DebugDrawAffectingChain_FromSelectedPrimitives();
+																return FReply::Handled();
+															})
+													]
+													+SVerticalBox::Slot()
+														.VAlign(VAlign_Center)
+														.AutoHeight()
+														[
+															SAssignNew(DebugDrawAffectingChainFromSelectedPrimitives_AppenDrawCheckBox, SCheckBox)
+																.IsChecked(ECheckBoxState::Unchecked)
+														]
 										]
 									+SWrapBox::Slot()
 										.Padding(FMargin(5))
@@ -249,6 +288,10 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateDetailsT
 												{
 													ClearLatestDebugDrawAffectingChain();
 													return FReply::Handled();
+												})
+												.IsEnabled_Lambda([this] ()
+												{
+													return StaticLightingSubsystem->IsLatestDebugDrawAffectingChainValid();
 												})
 										]
 							]
@@ -630,14 +673,19 @@ void SESLEditorEnhancedStaticLightingDashboard::InvalidateSelectedLevelsLighting
 	}
 }
 
-void SESLEditorEnhancedStaticLightingDashboard::DebugDrawAffectingChain_FromSelection()
+void SESLEditorEnhancedStaticLightingDashboard::DebugDrawAffectingChain_FromSelectedLights()
 {
-	StaticLightingSubsystem->DebugDrawAffectingChain_FromSelection();
+	StaticLightingSubsystem->DebugDrawAffectingChain_FromSelectedLights(DebugDrawAffectingChainFromSelectedLights_AppenDrawCheckBox->IsChecked());
+}
+
+void SESLEditorEnhancedStaticLightingDashboard::DebugDrawAffectingChain_FromSelectedPrimitives()
+{
+	StaticLightingSubsystem->DebugDrawAffectingChain_FromSelectedPrimitives(DebugDrawAffectingChainFromSelectedPrimitives_AppenDrawCheckBox->IsChecked());
 }
 
 void SESLEditorEnhancedStaticLightingDashboard::ClearLatestDebugDrawAffectingChain()
 {
-	StaticLightingSubsystem->ClearDebugDrawAffectingChain();
+	StaticLightingSubsystem->ClearLatestDebugDrawAffectingChain();
 }
 
 	
@@ -747,6 +795,7 @@ void SESLEditorEnhancedStaticLightingDashboard::OnGPULightingBuildEnded()
 	----------------------------------------------------------------------------*/
 UWorld* SESLEditorEnhancedStaticLightingDashboard::GetWorld() const
 {
+	check(IsValid(StaticLightingSubsystem))
 	return StaticLightingSubsystem->GetCurrentWorld();
 }
 

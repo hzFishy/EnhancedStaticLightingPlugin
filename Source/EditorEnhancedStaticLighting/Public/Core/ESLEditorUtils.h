@@ -9,9 +9,11 @@ namespace ESL::Editor::Utils
 	
 	FString LevelToSting(const ULevel* Level);
 	
+	
 	EAppReturnType::Type OpenDefaultWarningDialogWindow(const FString& MsgText, EAppMsgType::Type MsgType = EAppMsgType::Ok, const FString& WindowTitle = "Warning");
 	
 	EAppReturnType::Type OpenDialogWindow(EAppMsgCategory MsgCategory, EAppMsgType::Type MsgType, const FString& MsgText, const FString& WindowTitle = "Info");
+	
 	
 	int32 GetMeshBuilDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
 	
@@ -25,5 +27,12 @@ namespace ESL::Editor::Utils
 	
 	int32 GetSkyAtmosphereBuildDataNum(UMapBuildDataRegistry* MapBuildDataRegistry);
 	
-	void DetaildLightComponentDebugDraw(ULightComponentBase* LightComponent, FColor Color, float Time, float Thickness = 2, uint8 DepthPriority = 0, uint32 BatchId = 0);
+	
+	void DetailedLightComponentDebugDraw(ULightComponentBase* LightComponent, FColor Color, float Time, float Thickness = 2, uint8 DepthPriority = 0, uint32 BatchId = 0);
+	
+	void DetailedPrimitiveComponentDebugDraw(UPrimitiveComponent* PrimitiveComponent, FColor PointColor, FColor LineColor, float Time, float Thickness = 2, uint8 DepthPriority = 0, uint32 BatchId = 0);
+	
+	
+	FLinearColor GetColorVariation();
+
 }

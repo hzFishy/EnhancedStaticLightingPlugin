@@ -103,7 +103,7 @@ protected:
 	FDelegateHandle OnCPULightingBuildSucceededHandle;
 	FDelegateHandle OnGPULightingBuildEndedHandle;
 	
-	uint32 CurrentDebugDrawAffectingChainBatchId;
+	uint32 LatestDebugDrawAffectingChainBatchId;
 	
 	
 	/*----------------------------------------------------------------------------
@@ -127,14 +127,23 @@ public:
 	
 	void InvalidateSpecificLevelsLightingBakedData(const TArray<ULevel*>& Levels, bool bDeleteRegistry);
 
-	void DebugDrawAffectingChain_FromSelection();
-
-	uint32 DebugDrawAffectingChain_FromLightComponents(const TArray<ULevel*>& Levels, const TArray<ULightComponent*>& LightComponents);
+	void DebugDrawAffectingChain_FromSelectedLights(bool bAppendDraw);
 	
-	// TODO: impl
-	//void DebugDrawAffectingChain_FromLightComponents(const TArray<ULightComponent*>& LightComponents);
+	void DebugDrawAffectingChain_FromSelectedPrimitives(bool bAppendDraw);
 	
-	void ClearDebugDrawAffectingChain();
+	uint32 DebugDrawAffectingChain_FromLightComponents(const TArray<ULevel*>& Levels, const TArray<ULightComponent*>& LightComponents, bool bAppendDraw);
+	
+	uint32 DebugDrawAffectingChain_FromPrimitivesComponents(const TArray<ULevel*>& Levels, const TArray<UPrimitiveComponent*>& PrimitiveComponents, bool bAppendDraw);
+	
+	void ClearLatestDebugDrawAffectingChain();
+	
+	bool IsLatestDebugDrawAffectingChainValid() const;
+	
+protected:
+	void RegisterActorColorations();
+	
+	void UnRegisterActorColorations();
+	
 	
 	
 	/*----------------------------------------------------------------------------
@@ -176,7 +185,7 @@ public:
 	
 	void GetBakedLightDataChain_FromLightComponents(const TArray<ULightComponent*>& SourceLightComponents, ESL::Editor::FESLAffectingChainQuery& AffectingChainQuery) const;
 	
-	void GetBakedLightDataChain_FromPrimitiveComponent(TArray<UPrimitiveComponent*> PrimitiveComponents, ESL::Editor::FESLAffectingChainQuery& AffectingChainQuery) const;
+	void GetBakedLightDataChain_FromPrimitiveComponent(TArray<UPrimitiveComponent*> SourcePrimitiveComponents, ESL::Editor::FESLAffectingChainQuery& AffectingChainQuery) const;
 	
 	template <std::derived_from<USceneComponent> ComponentType>
 	void PrepareQueryBakedLightDataChain(const TArray<ULevel*>& Levels, const TArray<ComponentType*>& RootComponents, ESL::Editor::FESLAffectingChainQuery& AffectingChainQuery) const;
