@@ -73,7 +73,9 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FESLOnWorldUnload,
 );
 
 DECLARE_MULTICAST_DELEGATE(FESLOnInvalidatedData);
+DECLARE_MULTICAST_DELEGATE(FESLOnLightingBuildStarted);
 DECLARE_MULTICAST_DELEGATE(FESLOnLightingBuildEnded);
+
 
 
 UCLASS(DisplayName="Editor Enhanced Static Lighting Subsystem")
@@ -89,6 +91,7 @@ public:
 	FESLOnLoadedWorldChanged OnLoadedWorldChangedDelegate;
 	FESLOnWorldUnload OnWorldUnloadDelegate;
 	FESLOnInvalidatedData OnInvalidatedDataDelegate;
+	FESLOnLightingBuildEnded OnLightingBuildStartedDelegate;
 	FESLOnLightingBuildEnded OnCPULightingBuildEndedDelegate;
 	FESLOnLightingBuildEnded OnGPULightingBuildEndedDelegate;
 	
@@ -101,6 +104,7 @@ protected:
 	FDelegateHandle OnEndObjectMovementHandle;
 	FDelegateHandle OnCPULightingBuildFailedHandle;
 	FDelegateHandle OnCPULightingBuildSucceededHandle;
+	FDelegateHandle OnCPULightingBuildStartedHandle;
 	FDelegateHandle OnGPULightingBuildEndedHandle;
 	
 	uint32 LatestDebugDrawAffectingChainBatchId;
@@ -208,4 +212,6 @@ protected:
 	void OnCPULightingBuildSucceeded();
 	
 	void OnGPULightingBuildEnded();
+	
+	void OnCPULightingBuildStarted();
 };

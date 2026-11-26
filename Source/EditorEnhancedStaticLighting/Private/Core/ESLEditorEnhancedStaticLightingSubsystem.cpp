@@ -42,6 +42,7 @@ void UESLEditorEnhancedStaticLightingSubsystem::Initialize(FSubsystemCollectionB
 	
 	OnCPULightingBuildFailedHandle = FEditorDelegates::OnLightingBuildFailed.AddUObject(this, &ThisClass::OnCPULightingBuildFailed);
 	OnCPULightingBuildSucceededHandle = FEditorDelegates::OnLightingBuildSucceeded.AddUObject(this, &ThisClass::OnCPULightingBuildSucceeded);
+	OnCPULightingBuildStartedHandle = FEditorDelegates::OnLightingBuildStarted.AddUObject(this, &ThisClass::OnCPULightingBuildStarted);
 	
 	RegisterActorColorations();
 	
@@ -87,6 +88,7 @@ void UESLEditorEnhancedStaticLightingSubsystem::Deinitialize()
 	
 	FEditorDelegates::OnLightingBuildFailed.Remove(OnCPULightingBuildFailedHandle);
 	FEditorDelegates::OnLightingBuildSucceeded.Remove(OnCPULightingBuildSucceededHandle);
+	FEditorDelegates::OnLightingBuildStarted.Remove(OnCPULightingBuildStartedHandle);
 	
 	UnRegisterActorColorations();
 }
@@ -954,4 +956,9 @@ void UESLEditorEnhancedStaticLightingSubsystem::OnCPULightingBuildSucceeded()
 void UESLEditorEnhancedStaticLightingSubsystem::OnGPULightingBuildEnded()
 {
 	OnGPULightingBuildEndedDelegate.Broadcast();
+}
+
+void UESLEditorEnhancedStaticLightingSubsystem::OnCPULightingBuildStarted()
+{
+	OnLightingBuildStartedDelegate.Broadcast();
 }

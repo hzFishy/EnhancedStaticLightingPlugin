@@ -6,9 +6,6 @@
 class UESLEditorEnhancedStaticLightingSubsystem;
 
 
-
-
-
 class EDITORENHANCEDSTATICLIGHTING_API SESLEditorEnhancedStaticLightingDashboard : public SWindow
 {
 	using ThisClass = SESLEditorEnhancedStaticLightingDashboard;
@@ -24,6 +21,7 @@ protected:
 	FDelegateHandle OnLevelsChangedHandle;
 	FDelegateHandle OnAllLevelsChangedHandle;
 	FDelegateHandle OnInvalidatedDataHandle;
+	FDelegateHandle OnLightingBuildStartedHandle;
 	FDelegateHandle OnCPULightingBuildEndedHandle;
 	FDelegateHandle OnGPULightingBuildEndedHandle;
 	
@@ -31,9 +29,11 @@ protected:
 	TSharedPtr<FTabManager::FLayout> TabManagerLayout;
 	
 	TSharedPtr<STextBlock> WorldStatsTextBlock;
-	TSharedPtr<SListView<ULevel*>> WorldLevelsTableRow;
+	TSharedPtr<SListView<ULevel*>> WorldLevelsList;
 	TSharedPtr<SCheckBox> DebugDrawAffectingChainFromSelectedLights_AppendDrawCheckBox;
 	TSharedPtr<SCheckBox> DebugDrawAffectingChainFromSelectedPrimitives_AppendDrawCheckBox;
+	TSharedPtr<STextBlock> LightBuildRunningTextBlock;
+	TSharedPtr<SImage> LightBuildRunningImage;
 	
 	TArray<ULevel*> LevelArrayCopy;
 	TSet<TObjectKey<ULevel>> OpenedLevelsStat;
@@ -98,9 +98,13 @@ protected:
 	
 	void OnInvalidatedLevelBakedData();
 	
+	void OnLightingBuildStarted();
+	
 	void OnCPULightingBuildEnded();
 	
 	void OnGPULightingBuildEnded();
+	
+	void OnLightingBuildEnded();
 	
 	
 	/*----------------------------------------------------------------------------
@@ -111,9 +115,9 @@ protected:
 	
 	void NotifyUser(const FString& NotificationTitle, const FString& NotificationMessage, float ExpireDuration = 2);
 	
-	void RefreshLevelsList();
+	void RefreshLevelsList(bool bForceUpdate);
 	
-	void RefreshWorldStats();
+	void RefreshWorldStats(bool bForceUpdate);
 	
 	/** Utils function to generate a SExpandableArea for the world stats */
 	TSharedRef<SExpandableArea> GenerateWorldStatsEntry_Area(const ULevel* InLevel, TSharedRef<SWidget> HeaderWidget, TSharedRef<SWidget> BodyWidget);

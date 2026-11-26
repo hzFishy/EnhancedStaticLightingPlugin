@@ -38,6 +38,7 @@ SESLEditorEnhancedStaticLightingDashboard::~SESLEditorEnhancedStaticLightingDash
 	StaticLightingSubsystem->OnLoadedWorldChangedDelegate.Remove(OnLoadedWorldChangedHandle);
 	StaticLightingSubsystem->OnWorldUnloadDelegate.Remove(OnWorldUnloadHandle);
 	StaticLightingSubsystem->OnInvalidatedDataDelegate.Remove(OnInvalidatedDataHandle);
+	StaticLightingSubsystem->OnLightingBuildStartedDelegate.Remove(OnLightingBuildStartedHandle);
 	StaticLightingSubsystem->OnCPULightingBuildEndedDelegate.Remove(OnCPULightingBuildEndedHandle);
 	StaticLightingSubsystem->OnGPULightingBuildEndedDelegate.Remove(OnGPULightingBuildEndedHandle);
 	StaticLightingSubsystem = nullptr;
@@ -50,6 +51,7 @@ void SESLEditorEnhancedStaticLightingDashboard::Construct(const FArguments& InAr
 	OnLoadedWorldChangedHandle = StaticLightingSubsystem->OnLoadedWorldChangedDelegate.AddRaw(this, &ThisClass::OnLoadedWorldChanged);
 	OnWorldUnloadHandle = StaticLightingSubsystem->OnWorldUnloadDelegate.AddRaw(this, &ThisClass::OnWorldUnload);
 	OnInvalidatedDataHandle = StaticLightingSubsystem->OnInvalidatedDataDelegate.AddRaw(this, &ThisClass::OnInvalidatedLevelBakedData);
+	OnLightingBuildStartedHandle = StaticLightingSubsystem->OnLightingBuildStartedDelegate.AddRaw(this, &ThisClass::OnLightingBuildStarted);
 	OnCPULightingBuildEndedHandle = StaticLightingSubsystem->OnCPULightingBuildEndedDelegate.AddRaw(this, &ThisClass::OnCPULightingBuildEnded);
 	OnGPULightingBuildEndedHandle = StaticLightingSubsystem->OnGPULightingBuildEndedDelegate.AddRaw(this, &ThisClass::OnGPULightingBuildEnded);
 	
@@ -141,7 +143,30 @@ void SESLEditorEnhancedStaticLightingDashboard::Construct(const FArguments& InAr
 				.FillHeight(1)
 				.Padding(FMargin(5))
 				[
-					TabManager->RestoreFrom(TabManagerLayout.ToSharedRef(), nullptr).ToSharedRef()
+					SNew(SOverlay)
+						+SOverlay::Slot()
+							.ZOrder(10)
+							.HAlign(HAlign_Center)
+							.VAlign(VAlign_Center)
+							[
+								SAssignNew(LightBuildRunningTextBlock, STextBlock)
+									.Visibility(EVisibility::Hidden)
+									.Text(INVTEXT("Light build running..."))
+							]
+						+SOverlay::Slot()
+							.ZOrder(5)
+							.HAlign(HAlign_Fill)
+							.VAlign(VAlign_Fill)
+							[
+								SAssignNew(LightBuildRunningImage, SImage)
+									.Visibility(EVisibility::Hidden)
+									.ColorAndOpacity(FColor(0, 0, 0, 160))
+							]
+						+SOverlay::Slot()
+							.ZOrder(0)
+							[
+								TabManager->RestoreFrom(TabManagerLayout.ToSharedRef(), nullptr).ToSharedRef()
+							]
 				]
 	];
 }
@@ -176,7 +201,7 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateDataTab(
 								SNew(SBorder)
 									.BorderImage(OutlineBrush_LevelStats.Get())
 									[
-										SAssignNew(WorldLevelsTableRow, SListView<ULevel*>)
+										SAssignNew(WorldLevelsList, SListView<ULevel*>)
 											.ListItemsSource(&LevelArrayCopy)
 											.OnGenerateRow(this, &ThisClass::GenerateGlobalWorldStatsLevelItemRow)
 									]
@@ -185,7 +210,7 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateDataTab(
 		];
 	
 	OnLoadedWorldChanged(GetWorld());
-	RefreshLevelsList();
+	RefreshLevelsList(true);
 	
 	return DockTab;
 }
@@ -420,7 +445,7 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								"Quality Level",
+								"Quality Level: ",
 								*QualityLevelString,
 								Printf(TEXT("%s"), Quality != ELightingBuildQuality::Quality_MAX 
 										? TEXT("Quality from CPU computation.") 
@@ -431,7 +456,7 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								"Meshes Data", 
+								"Meshes Data: ", 
 								Printf(TEXT("%i"), ESL::Editor::Utils::GetMeshBuilDataNum(LevelItem->MapBuildData.Get())),
 								"MeshBuildData entries count.")
 						]
@@ -440,7 +465,7 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								"Precomputed Light Volume Data",
+								"Precomputed Light Volume Data: ",
 								Printf(TEXT("%i"), ESL::Editor::Utils::GetLevelPrecomputedLightVolumeBuildDataNum(LevelItem->MapBuildData.Get())),
 								"LevelPrecomputedLightVolumeBuildData entries count. \"Set of volume lighting samples belonging to one streaming level, which can be queried about the lighting at a given position\"")
 						]
@@ -449,7 +474,7 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								"Precomputed Volumetric Lightmap Data",
+								"Precomputed Volumetric Lightmap Data: ",
 								Printf(TEXT("%i"), ESL::Editor::Utils::GetLevelPrecomputedVolumetricLightmapBuildDataNum(LevelItem->MapBuildData.Get())),
 								"LevelPrecomputedVolumetricLightmapBuildData entries count. \"Data for a Volumetric Lightmap, built during import from Lightmass.\"")
 						]
@@ -458,7 +483,7 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								"Lights Data",
+								"Lights Data: ",
 								Printf(TEXT("%i"), ESL::Editor::Utils::GetLightBuilDataNum(LevelItem->MapBuildData.Get())),
 								"LightBuildData entries count.")
 						]
@@ -467,7 +492,7 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								"Reflection Captures Data",
+								"Reflection Captures Data: ",
 								Printf(TEXT("%i"), ESL::Editor::Utils::GetReflectionCaptureBuildDataNum(LevelItem->MapBuildData.Get())),
 								"ReflectionCaptureBuildData entries count.")
 						]
@@ -476,7 +501,7 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 						.AutoHeight()
 						[
 							GenerateWorldStatsTextBlock(
-								"Sky Atmosphere Data",
+								"Sky Atmosphere Data: ",
 								Printf(TEXT("%i"), ESL::Editor::Utils::GetSkyAtmosphereBuildDataNum(LevelItem->MapBuildData.Get())),
 								"SkyAtmosphereBuildData entries count.")
 						]
@@ -725,9 +750,9 @@ void SESLEditorEnhancedStaticLightingDashboard::OnLoadedWorldChanged(UWorld* New
 		OnLevelsChangedHandle = NewWorld->OnLevelsChanged().AddRaw(this, &ThisClass::OnLevelsChanged);
 		OnAllLevelsChangedHandle = NewWorld->OnAllLevelsChanged().AddRaw(this, &ThisClass::OnAllLevelsChanged);
 		
-		WorldLevelsTableRow->SetItemsSource(&LevelArrayCopy);
+		WorldLevelsList->SetItemsSource(&LevelArrayCopy);
 		
-		RefreshWorldStats();
+		RefreshWorldStats(true);
 	}
 }
 
@@ -737,32 +762,38 @@ void SESLEditorEnhancedStaticLightingDashboard::OnWorldUnload(UWorld* OldWorld)
 	OldWorld->OnAllLevelsChanged().Remove(OnAllLevelsChangedHandle);
 	
 	LevelArrayCopy.Empty();
-	if (WorldLevelsTableRow.IsValid())
+	if (WorldLevelsList.IsValid())
 	{
-		WorldLevelsTableRow->ClearItemsSource();
+		WorldLevelsList->ClearItemsSource();
 	}
 	
-	RefreshWorldStats();
+	RefreshWorldStats(true);
 }
 
 void SESLEditorEnhancedStaticLightingDashboard::OnLevelsChanged()
 {
-	RefreshLevelsList();
+	RefreshLevelsList(false);
 }
 
 void SESLEditorEnhancedStaticLightingDashboard::OnAllLevelsChanged()
 {
-	RefreshLevelsList();
+	RefreshLevelsList(false);
 }
 
 void SESLEditorEnhancedStaticLightingDashboard::OnInvalidatedLevelBakedData()
 {
-	RefreshWorldStats();
+	RefreshWorldStats(true);
+}
+
+void SESLEditorEnhancedStaticLightingDashboard::OnLightingBuildStarted()
+{
+	LightBuildRunningTextBlock->SetVisibility(EVisibility::Visible);
+	LightBuildRunningImage->SetVisibility(EVisibility::Visible);
 }
 
 void SESLEditorEnhancedStaticLightingDashboard::OnCPULightingBuildEnded()
 {
-	RefreshWorldStats();
+	OnLightingBuildEnded();
 }
 
 void SESLEditorEnhancedStaticLightingDashboard::OnGPULightingBuildEnded()
@@ -810,7 +841,15 @@ void SESLEditorEnhancedStaticLightingDashboard::OnGPULightingBuildEnded()
 		);
 	}
 	
-	RefreshWorldStats();
+	OnLightingBuildEnded();
+}
+
+void SESLEditorEnhancedStaticLightingDashboard::OnLightingBuildEnded()
+{
+	LightBuildRunningTextBlock->SetVisibility(EVisibility::Hidden);
+	LightBuildRunningImage->SetVisibility(EVisibility::Hidden);
+	
+	RefreshWorldStats(true);
 }
 
 	
@@ -835,7 +874,7 @@ void SESLEditorEnhancedStaticLightingDashboard::NotifyUser(const FString& Notifi
 	FSlateNotificationManager::Get().AddNotification(NotificationInfo);
 }
 
-void SESLEditorEnhancedStaticLightingDashboard::RefreshLevelsList()
+void SESLEditorEnhancedStaticLightingDashboard::RefreshLevelsList(bool bForceUpdate)
 {
 	const TArray<ULevel*> OldLevels = LevelArrayCopy;
 	LevelArrayCopy.Empty();
@@ -844,17 +883,17 @@ void SESLEditorEnhancedStaticLightingDashboard::RefreshLevelsList()
 	{
 		LevelArrayCopy = World->GetLevels();
 		
-		if (LevelArrayCopy != OldLevels)
+		if (bForceUpdate || LevelArrayCopy != OldLevels)
 		{
-			if (WorldLevelsTableRow.IsValid())
+			if (WorldLevelsList.IsValid())
 			{
-				WorldLevelsTableRow->RebuildList();
+				WorldLevelsList->RebuildList();
 			}
 		}
 	}
 }
 
-void SESLEditorEnhancedStaticLightingDashboard::RefreshWorldStats()
+void SESLEditorEnhancedStaticLightingDashboard::RefreshWorldStats(bool bForceUpdate)
 {
 	if (UWorld* World = GetWorld())
 	{
@@ -865,7 +904,7 @@ void SESLEditorEnhancedStaticLightingDashboard::RefreshWorldStats()
 				*ESL::Editor::Utils::WorldPersistentLevelToString(World)
 			)));
 		}
-		RefreshLevelsList();
+		RefreshLevelsList(bForceUpdate);
 	}
 }
 
@@ -926,7 +965,7 @@ TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStat
 			.AutoWidth()
 			[
 				SNew(STextBlock)
-					.Text(FText::FromString(TitleText + ": "))
+					.Text(FText::FromString(TitleText))
 					.ColorAndOpacity(TitleColor)
 			]
 		+SHorizontalBox::Slot()
