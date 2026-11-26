@@ -16,9 +16,9 @@
 
 namespace ESL::Editor
 {
-	inline FName DashboardName_GlobalLevelTab = "ESLDashboard_GlobalLevelTab";
-	inline FName DashboardName_DetailsTab = "ESLDashboard_DetailsTab";
-	inline FName DashboardName_InvalidateTab = "ESLDashboard_InvalidateTab";
+	inline FName DashboardDataTab = "ESLDashboard_DataTab";
+	inline FName DashboardActionsTab = "ESLDashboard_ActionsTab";
+	inline FName DashboardInvalidationTab = "ESLDashboard_InvalidationTab";
 }
 
 
@@ -64,7 +64,7 @@ void SESLEditorEnhancedStaticLightingDashboard::Construct(const FArguments& InAr
 		TabManager->SetOnPersistLayout(FTabManager::FOnPersistLayout::CreateLambda(PersistLayout));
 		
 		TabManagerLayout.Reset();
-		TabManagerLayout = FTabManager::NewLayout("EnhancedStaticLightingDashboard_V3");
+		TabManagerLayout = FTabManager::NewLayout("EnhancedStaticLightingDashboard_V4");
 		
 		InParentTab->SetOnTabClosed(SDockTab::FOnTabClosedCallback::CreateLambda([this] (TSharedRef<SDockTab> ClosedTab)
 		{
@@ -84,38 +84,38 @@ void SESLEditorEnhancedStaticLightingDashboard::Construct(const FArguments& InAr
 		Stack->SetHideTabWell(true);
 		PrimaryArea->Split(Stack);
 		
-		// add global level tab
-		TabManager->UnregisterTabSpawner(ESL::Editor::DashboardName_GlobalLevelTab);
-		FTabSpawnerEntry& GlobalLevelTabEntry = TabManager->RegisterTabSpawner(
-			ESL::Editor::DashboardName_GlobalLevelTab, 
-			FOnSpawnTab::CreateRaw(this, &SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalLevelTab)
+		// add data level tab
+		TabManager->UnregisterTabSpawner(ESL::Editor::DashboardDataTab);
+		FTabSpawnerEntry& DataTabEntry = TabManager->RegisterTabSpawner(
+			ESL::Editor::DashboardDataTab, 
+			FOnSpawnTab::CreateRaw(this, &SESLEditorEnhancedStaticLightingDashboard::GenerateDataTab)
 		);
-		GlobalLevelTabEntry.SetDisplayName(INVTEXT("World Data"));
-		GlobalLevelTabEntry.SetIcon(FSlateIcon(FAppStyle::Get().GetStyleSetName(), "LevelEditor.Tabs.WorldBrowser"));
-		GlobalLevelTabEntry.SetCanSidebarTab(false);
-		Stack->AddTab(ESL::Editor::DashboardName_GlobalLevelTab, ETabState::OpenedTab);
+		DataTabEntry.SetDisplayName(INVTEXT("Data"));
+		DataTabEntry.SetIcon(FSlateIcon(FAppStyle::Get().GetStyleSetName(), "LevelEditor.Tabs.WorldBrowser"));
+		DataTabEntry.SetCanSidebarTab(false);
+		Stack->AddTab(ESL::Editor::DashboardDataTab, ETabState::OpenedTab);
 		
-		// add details tab
-		TabManager->UnregisterTabSpawner(ESL::Editor::DashboardName_DetailsTab);
-		FTabSpawnerEntry& DetailsTabEntry = TabManager->RegisterTabSpawner(
-			ESL::Editor::DashboardName_DetailsTab, 
-			FOnSpawnTab::CreateRaw(this, &SESLEditorEnhancedStaticLightingDashboard::GenerateDetailsTab)
+		// add actions tab
+		TabManager->UnregisterTabSpawner(ESL::Editor::DashboardActionsTab);
+		FTabSpawnerEntry& ActionsTabEntry = TabManager->RegisterTabSpawner(
+			ESL::Editor::DashboardActionsTab, 
+			FOnSpawnTab::CreateRaw(this, &SESLEditorEnhancedStaticLightingDashboard::GenerateActionsTab)
 		);
-		DetailsTabEntry.SetDisplayName(INVTEXT("Level Data"));
-		DetailsTabEntry.SetIcon(FSlateIcon(FAppStyle::Get().GetStyleSetName(), "LevelEditor.Tabs.Details"));
-		DetailsTabEntry.SetCanSidebarTab(false);
-		Stack->AddTab(ESL::Editor::DashboardName_DetailsTab, ETabState::OpenedTab);
+		ActionsTabEntry.SetDisplayName(INVTEXT("Actions"));
+		ActionsTabEntry.SetIcon(FSlateIcon(FAppStyle::Get().GetStyleSetName(), "LevelEditor.Tabs.Details"));
+		ActionsTabEntry.SetCanSidebarTab(false);
+		Stack->AddTab(ESL::Editor::DashboardActionsTab, ETabState::OpenedTab);
 		
-		// add invalidate tab
-		TabManager->UnregisterTabSpawner(ESL::Editor::DashboardName_InvalidateTab);
-		FTabSpawnerEntry& InvalidateTabEntry = TabManager->RegisterTabSpawner(
-			ESL::Editor::DashboardName_InvalidateTab, 
+		// add invalidation tab
+		TabManager->UnregisterTabSpawner(ESL::Editor::DashboardInvalidationTab);
+		FTabSpawnerEntry& InvalidationTabEntry = TabManager->RegisterTabSpawner(
+			ESL::Editor::DashboardInvalidationTab, 
 			FOnSpawnTab::CreateRaw(this, &SESLEditorEnhancedStaticLightingDashboard::GenerateInvalidationTab)
 		);
-		InvalidateTabEntry.SetDisplayName(INVTEXT("Invalidation"));
-		InvalidateTabEntry.SetIcon(FSlateIcon(FAppStyle::GetAppStyleSetName(), "Icons.Delete"));
-		InvalidateTabEntry.SetCanSidebarTab(false);
-		Stack->AddTab(ESL::Editor::DashboardName_InvalidateTab, ETabState::OpenedTab);
+		InvalidationTabEntry.SetDisplayName(INVTEXT("Invalidation"));
+		InvalidationTabEntry.SetIcon(FSlateIcon(FAppStyle::GetAppStyleSetName(), "Icons.Delete"));
+		InvalidationTabEntry.SetCanSidebarTab(false);
+		Stack->AddTab(ESL::Editor::DashboardInvalidationTab, ETabState::OpenedTab);
 		TabManagerLayout = FLayoutSaveRestore::LoadFromConfig(GEditorLayoutIni, TabManagerLayout.ToSharedRef());
 	}
 	
@@ -150,7 +150,7 @@ void SESLEditorEnhancedStaticLightingDashboard::Construct(const FArguments& InAr
 	/*----------------------------------------------------------------------------
 		Widget Generation
 	----------------------------------------------------------------------------*/
-TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalLevelTab(const FSpawnTabArgs& Args)
+TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateDataTab(const FSpawnTabArgs& Args)
 {
 	static TSharedPtr<FSlateBorderBrush> OutlineBrush_LevelStats = MakeShared<FSlateBorderBrush>(NAME_None, FMargin(1.f), FLinearColor::Black);
 	
@@ -190,7 +190,7 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalLe
 	return DockTab;
 }
 
-TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateDetailsTab(const FSpawnTabArgs& Args)
+TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateActionsTab(const FSpawnTabArgs& Args)
 {
 	return SNew(SDockTab)
 		.CanEverClose(false)
@@ -246,11 +246,23 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateDetailsT
 															})
 													]
 												+SVerticalBox::Slot()
-													.VAlign(VAlign_Center)
+													.HAlign(HAlign_Center)
 													.AutoHeight()
 													[
-														SAssignNew(DebugDrawAffectingChainFromSelectedLights_AppenDrawCheckBox, SCheckBox)
-															.IsChecked(ECheckBoxState::Unchecked)
+														SNew(SHorizontalBox)
+															+SHorizontalBox::Slot()
+																.AutoWidth()
+																[
+																	SAssignNew(DebugDrawAffectingChainFromSelectedLights_AppendDrawCheckBox, SCheckBox)
+																		.IsChecked(ECheckBoxState::Unchecked)
+																]
+															+SHorizontalBox::Slot()
+																.AutoWidth()
+																[
+																	SNew(STextBlock)
+																		.Text(INVTEXT("Append Draw"))
+																		.ToolTipText(INVTEXT("If false, we clear the latest draw before drawing again"))
+																]
 													]
 										]
 									+SWrapBox::Slot()
@@ -270,13 +282,25 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateDetailsT
 																return FReply::Handled();
 															})
 													]
-													+SVerticalBox::Slot()
-														.VAlign(VAlign_Center)
-														.AutoHeight()
-														[
-															SAssignNew(DebugDrawAffectingChainFromSelectedPrimitives_AppenDrawCheckBox, SCheckBox)
-																.IsChecked(ECheckBoxState::Unchecked)
-														]
+												+SVerticalBox::Slot()
+													.HAlign(HAlign_Center)
+													.AutoHeight()
+													[
+														SNew(SHorizontalBox)
+															+SHorizontalBox::Slot()
+																.AutoWidth()
+																[
+																	SAssignNew(DebugDrawAffectingChainFromSelectedPrimitives_AppendDrawCheckBox, SCheckBox)
+																		.IsChecked(ECheckBoxState::Unchecked)
+																]
+															+SHorizontalBox::Slot()
+																.AutoWidth()
+																[
+																	SNew(STextBlock)
+																		.Text(INVTEXT("Append Draw"))
+																		.ToolTipText(INVTEXT("If false, we clear the latest draw before drawing again"))
+																]
+													]
 										]
 									+SWrapBox::Slot()
 										.Padding(FMargin(5))
@@ -369,7 +393,7 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 		.ShowWires(true)
 		.Padding(FMargin(2))
 		[
-			GenerateGlobalWorldStatsEntry_Area(
+			GenerateWorldStatsEntry_Area(
 				LevelItem,
 				// header
 				SNew(STextBlock)
@@ -387,7 +411,7 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 		const FString QualityLevelString = Quality != ELightingBuildQuality::Quality_MAX ? StaticEnum<ELightingBuildQuality>()->GetDisplayNameTextByValue(static_cast<int32>(Quality)).ToString() : "GPU";
 		
 		RootVerticalBoxWidget->AddSlot()
-			.Padding(GenerateGlobalWorldStatsEntry_EntryPadding(1))
+			.Padding(GenerateWorldStatsEntry_EntryPadding(1))
 			.AutoHeight()
 			[
 				SNew(SVerticalBox)
@@ -461,7 +485,7 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 	else
 	{
 		RootVerticalBoxWidget->AddSlot()
-			.Padding(GenerateGlobalWorldStatsEntry_EntryPadding(1))
+			.Padding(GenerateWorldStatsEntry_EntryPadding(1))
 			.AutoHeight()
 			[
 				!IsValid(LevelItem->MapBuildData.Get())
@@ -675,12 +699,12 @@ void SESLEditorEnhancedStaticLightingDashboard::InvalidateSelectedLevelsLighting
 
 void SESLEditorEnhancedStaticLightingDashboard::DebugDrawAffectingChain_FromSelectedLights()
 {
-	StaticLightingSubsystem->DebugDrawAffectingChain_FromSelectedLights(DebugDrawAffectingChainFromSelectedLights_AppenDrawCheckBox->IsChecked());
+	StaticLightingSubsystem->DebugDrawAffectingChain_FromSelectedLights(DebugDrawAffectingChainFromSelectedLights_AppendDrawCheckBox->IsChecked());
 }
 
 void SESLEditorEnhancedStaticLightingDashboard::DebugDrawAffectingChain_FromSelectedPrimitives()
 {
-	StaticLightingSubsystem->DebugDrawAffectingChain_FromSelectedPrimitives(DebugDrawAffectingChainFromSelectedPrimitives_AppenDrawCheckBox->IsChecked());
+	StaticLightingSubsystem->DebugDrawAffectingChain_FromSelectedPrimitives(DebugDrawAffectingChainFromSelectedPrimitives_AppendDrawCheckBox->IsChecked());
 }
 
 void SESLEditorEnhancedStaticLightingDashboard::ClearLatestDebugDrawAffectingChain()
@@ -845,7 +869,7 @@ void SESLEditorEnhancedStaticLightingDashboard::RefreshWorldStats()
 	}
 }
 
-TSharedRef<SExpandableArea> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalWorldStatsEntry_Area(const ULevel* InLevel, TSharedRef<SWidget> HeaderWidget, TSharedRef<SWidget> BodyWidget)
+TSharedRef<SExpandableArea> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsEntry_Area(const ULevel* InLevel, TSharedRef<SWidget> HeaderWidget, TSharedRef<SWidget> BodyWidget)
 {
 	return SNew(SExpandableArea)
 		.InitiallyCollapsed(!OpenedLevelsStat.Contains(InLevel))
@@ -872,7 +896,7 @@ TSharedRef<SExpandableArea> SESLEditorEnhancedStaticLightingDashboard::GenerateG
 		];
 }
 
-FMargin SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalWorldStatsEntry_EntryPadding(int32 Depth)
+FMargin SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsEntry_EntryPadding(int32 Depth)
 {
 	return FMargin(18 * Depth, 0, 0, 0);
 }

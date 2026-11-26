@@ -32,8 +32,8 @@ protected:
 	
 	TSharedPtr<STextBlock> WorldStatsTextBlock;
 	TSharedPtr<SListView<ULevel*>> WorldLevelsTableRow;
-	TSharedPtr<SCheckBox> DebugDrawAffectingChainFromSelectedLights_AppenDrawCheckBox;
-	TSharedPtr<SCheckBox> DebugDrawAffectingChainFromSelectedPrimitives_AppenDrawCheckBox;
+	TSharedPtr<SCheckBox> DebugDrawAffectingChainFromSelectedLights_AppendDrawCheckBox;
+	TSharedPtr<SCheckBox> DebugDrawAffectingChainFromSelectedPrimitives_AppendDrawCheckBox;
 	
 	TArray<ULevel*> LevelArrayCopy;
 	TSet<TObjectKey<ULevel>> OpenedLevelsStat;
@@ -58,9 +58,9 @@ public:
 		Widget Generation
 	----------------------------------------------------------------------------*/
 protected:
-	TSharedRef<SDockTab> GenerateGlobalLevelTab(const FSpawnTabArgs& Args);
+	TSharedRef<SDockTab> GenerateDataTab(const FSpawnTabArgs& Args);
 	
-	TSharedRef<SDockTab> GenerateDetailsTab(const FSpawnTabArgs& Args);
+	TSharedRef<SDockTab> GenerateActionsTab(const FSpawnTabArgs& Args);
 	
 	TSharedRef<SDockTab> GenerateInvalidationTab(const FSpawnTabArgs& Args);
 	
@@ -114,11 +114,11 @@ protected:
 	void RefreshLevelsList();
 	
 	void RefreshWorldStats();
-
-	/** Utils function to generate a SExpandableArea for the world stats */
-	TSharedRef<SExpandableArea> GenerateGlobalWorldStatsEntry_Area(const ULevel* InLevel, TSharedRef<SWidget> HeaderWidget, TSharedRef<SWidget> BodyWidget);
 	
-	FMargin GenerateGlobalWorldStatsEntry_EntryPadding(int32 Depth);
+	/** Utils function to generate a SExpandableArea for the world stats */
+	TSharedRef<SExpandableArea> GenerateWorldStatsEntry_Area(const ULevel* InLevel, TSharedRef<SWidget> HeaderWidget, TSharedRef<SWidget> BodyWidget);
+	
+	FMargin GenerateWorldStatsEntry_EntryPadding(int32 Depth);
 	
 	TSharedRef<SWidget> GenerateWorldStatsTextBlock(const FString& TitleText, const FString& ValueText);
 	
@@ -127,7 +127,6 @@ protected:
 	TSharedRef<SWidget> GenerateWorldStatsTextBlockNoValueWithColor(const FString& TitleText, FColor TitleColor, const FString& TitleToolTipText);
 	
 	TSharedRef<SWidget> GenerateWorldStatsTextBlockWithColor(const FString& TitleText, FColor TitleColor, const FString& ValueText, const FString& TitleToolTipText);
-	
 	
 	template <typename... Types>
 	FText PrintfToText(UE::Core::TCheckedFormatString<TCHAR, Types...> Fmt, Types... Args)
