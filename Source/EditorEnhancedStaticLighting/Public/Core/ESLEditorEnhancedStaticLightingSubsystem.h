@@ -4,6 +4,7 @@
 
 #include "EditorSubsystem.h"
 #include "ESLEditorEnhancedStaticLightingSubsystem.generated.h"
+class UESLEditorEnhancedStaticLightingSettings;
 class SESLEditorEnhancedStaticLightingDashboard;
 
 
@@ -97,6 +98,7 @@ public:
 	
 protected:
 	TWeakObjectPtr<UWorld> CurrentWorld;
+	UPROPERTY() TObjectPtr<const UESLEditorEnhancedStaticLightingSettings> EditorEnhancedStaticLightingSettings;
 	
 	FDelegateHandle OnMapLoadHandle;
 	FDelegateHandle OnMapOpenedHandle;

@@ -9,6 +9,7 @@
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Components/LightComponent.h"
 #include "Components/ReflectionCaptureComponent.h"
+#include "Core/ESLEditorEnhancedStaticLightingSettings.h"
 #include "Core/ESLEditorUtils.h"
 #include "Engine/MapBuildDataRegistry.h"
 #include "Rendering/StaticLightingSystemInterface.h"
@@ -33,6 +34,8 @@ UESLEditorEnhancedStaticLightingSubsystem::UESLEditorEnhancedStaticLightingSubsy
 void UESLEditorEnhancedStaticLightingSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	
+	EditorEnhancedStaticLightingSettings = GetDefault<UESLEditorEnhancedStaticLightingSettings>();
 	
 	// listen for level loads
 	OnMapLoadHandle = FEditorDelegates::OnMapLoad.AddUObject(this, &ThisClass::OnMapLoad);
@@ -415,12 +418,21 @@ uint32 UESLEditorEnhancedStaticLightingSubsystem::DebugDrawAffectingChain_FromLi
 	
 	for (auto* AffectedPrimitive : ChainQuery.OutputData.AffectedPrimitives)
 	{
-		ESL::Editor::Utils::DetailedPrimitiveComponentDebugDraw(AffectedPrimitive, FColor::Green, FColor::Cyan, -1, 2, 0 , NewBatchID);
+		ESL::Editor::Utils::DetailedPrimitiveComponentDebugDraw(
+			AffectedPrimitive, 
+			EditorEnhancedStaticLightingSettings->DetailedPrimitiveComponentDebugDrawPointColor, 
+			EditorEnhancedStaticLightingSettings->DetailedPrimitiveComponentDebugDrawLineColor, 
+			-1, EditorEnhancedStaticLightingSettings->DetailedPrimitiveComponentDebugDrawThickness, 0 , NewBatchID
+		);
 	}
 	
 	for (auto& [AffectingLight, AffectedPrimitives] : ChainQuery.OutputData.AffectingLights)
 	{
-		ESL::Editor::Utils::DetailedLightComponentDebugDraw(AffectingLight, FColor::Magenta, -1, 1, 0, NewBatchID);
+		ESL::Editor::Utils::DetailedLightComponentDebugDraw(
+			AffectingLight, 
+			EditorEnhancedStaticLightingSettings->DetailedLightComponentDebugDrawColor, 
+			-1, EditorEnhancedStaticLightingSettings->DetailedLightComponentDebugDrawThickness, 0, NewBatchID
+		);
 	}
 	
 	return NewBatchID;

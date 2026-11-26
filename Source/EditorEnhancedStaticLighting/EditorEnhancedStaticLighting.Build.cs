@@ -14,7 +14,9 @@ public class EditorEnhancedStaticLighting : ModuleRules
                 // Core Engine
                 "Core", 
                 // Editor
-                "EditorSubsystem"
+                "EditorSubsystem",
+                // Misc
+                "DeveloperSettings"
             }
         );
         
