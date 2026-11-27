@@ -6,6 +6,7 @@
 #include "ESLEditorEnhancedStaticLightingSubsystem.generated.h"
 class UESLEditorEnhancedStaticLightingSettings;
 class SESLEditorEnhancedStaticLightingDashboard;
+class UGPULightmassSubsystem;
 
 
 namespace ESL::Editor
@@ -98,6 +99,7 @@ public:
 	
 protected:
 	TWeakObjectPtr<UWorld> CurrentWorld;
+	TWeakObjectPtr<UGPULightmassSubsystem> CurrentGPULMSubsystem;
 	UPROPERTY() TObjectPtr<const UESLEditorEnhancedStaticLightingSettings> EditorEnhancedStaticLightingSettings;
 	
 	FDelegateHandle OnMapLoadHandle;
@@ -108,8 +110,10 @@ protected:
 	FDelegateHandle OnCPULightingBuildSucceededHandle;
 	FDelegateHandle OnCPULightingBuildStartedHandle;
 	FDelegateHandle OnGPULightingBuildEndedHandle;
+	FTSTicker::FDelegateHandle DelayedTickHandle;
 	
-	uint32 LatestDebugDrawAffectingChainBatchId;
+	bool bIsGPULMRunning;
+	uint32 LatestDebugDrawBatchId;
 	
 	
 	/*----------------------------------------------------------------------------
@@ -122,6 +126,8 @@ public:
 	
 	virtual void Deinitialize() override;
 	
+	bool DelayedTick(float DeltaTime);
+	
 	
 	/*----------------------------------------------------------------------------
 		Core
@@ -132,7 +138,12 @@ public:
 	void InvalidateAllVisibleLevelsLightingBakedData(bool bDeleteRegistry);
 	
 	void InvalidateSpecificLevelsLightingBakedData(const TArray<ULevel*>& Levels, bool bDeleteRegistry);
-
+	
+	void InvalidateAffectingChainFromSelectedLights(bool bDebugDrawInvalidatedComponents);
+	
+	void InvalidateAffectingChainFromSelectedPrimitives(bool bDebugDrawInvalidatedComponents);
+	
+	
 	void DebugDrawAffectingChain_FromSelectedLights(bool bAppendDraw);
 	
 	void DebugDrawAffectingChain_FromSelectedPrimitives(bool bAppendDraw);
@@ -141,15 +152,14 @@ public:
 	
 	uint32 DebugDrawAffectingChain_FromPrimitivesComponents(const TArray<ULevel*>& Levels, const TArray<UPrimitiveComponent*>& PrimitiveComponents, bool bAppendDraw);
 	
-	void ClearLatestDebugDrawAffectingChain();
+	void ClearLatestDebugDraw();
 	
-	bool IsLatestDebugDrawAffectingChainValid() const;
+	bool IsLatestDebugDrawBatchIdValid() const;
 	
 protected:
 	void RegisterActorColorations();
 	
 	void UnRegisterActorColorations();
-	
 	
 	
 	/*----------------------------------------------------------------------------
@@ -162,7 +172,7 @@ public:
 	
 	bool DoesAnyLevelHaveLightingBakedDataInCurrentWorld();
 	
-	void GatherBuildDataResourcesToKeep(const ULevel* InLevel, ULevel* LightingScenario, TSet<FGuid>& BuildDataResourcesToKeep);
+	void GatherBuildDataResourcesToKeep_ForLevelInvalidation(const ULevel* InLevel, ULevel* LightingScenario, TSet<FGuid>& BuildDataResourcesToKeep);
 	
 	bool DeleteMapBuildDataRegistryForLevel(ULevel* Level);
 	
@@ -174,8 +184,7 @@ public:
 	 * 
 	 * We have to do this recursive pattern because baked lights on a mesh are merged so we cannot clear the baked texture for only 1 affecting light.
 	 */
-	// TODO: impl
-	//void ClearLightDataAdvanced_FromLightComponent(ULightComponentBase* LightComponent, TSet<FGuid>& BuildDataResourcesToKeep) const;
+	void InvalidateComponentBuildData_FromLightComponents(const TArray<ULevel*>& Levels, const TArray<ULightComponent*>& SourceLightComponents, bool bDebugDrawInvalidatedComponents, bool bNoUI);
 	
 	/** 
 	 * From a given primitive:
@@ -185,16 +194,20 @@ public:
 	 * 
 	 * We have to do this recursive pattern because baked lights on a mesh are merged so we cannot clear the baked texture for only 1 affecting light.
 	 */
-	// TODO: impl
-	//void ClearLightDataAdvanced_FromPrimitiveComponent(UPrimitiveComponent* PrimitiveComponent, TSet<FGuid>& BuildDataResourcesToKeep) const;
+	void InvalidateComponentBuildData_FromPrimitiveComponents(const TArray<ULevel*>& Levels, const TArray<UPrimitiveComponent*>& SourcePrimitiveComponents, bool bDebugDrawInvalidatedComponents, bool bNoUI);
 	
+	void InvalidateComponentBuildData_Shared(const ESL::Editor::FESLAffectingChainQuery& ChainQuery, TSet<FGuid>& BuildDataResourcesToKeep, bool bDebugDrawInvalidatedComponents);
+	
+	/** Get selected components from selected actors and directly selected components */
+	template <std::derived_from<USceneComponent> ComponentType>
+	void GetSelectedComponentsOfType(TArray<ULevel*>& ConsideredLevels, TArray<ComponentType*>& OutSelectedComponents) const;
+	
+	template <std::derived_from<USceneComponent> ComponentType>
+	void PrepareQueryBakedLightDataChain(const TArray<ULevel*>& Levels, const TArray<ComponentType*>& RootComponents, ESL::Editor::FESLAffectingChainQuery& AffectingChainQuery) const;
 	
 	void GetBakedLightDataChain_FromLightComponents(const TArray<ULightComponent*>& SourceLightComponents, ESL::Editor::FESLAffectingChainQuery& AffectingChainQuery) const;
 	
 	void GetBakedLightDataChain_FromPrimitiveComponent(TArray<UPrimitiveComponent*> SourcePrimitiveComponents, ESL::Editor::FESLAffectingChainQuery& AffectingChainQuery) const;
-	
-	template <std::derived_from<USceneComponent> ComponentType>
-	void PrepareQueryBakedLightDataChain(const TArray<ULevel*>& Levels, const TArray<ComponentType*>& RootComponents, ESL::Editor::FESLAffectingChainQuery& AffectingChainQuery) const;
 	
 	
 	/*----------------------------------------------------------------------------

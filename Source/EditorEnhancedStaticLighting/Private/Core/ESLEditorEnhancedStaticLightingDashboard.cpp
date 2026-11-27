@@ -23,6 +23,7 @@ namespace ESL::Editor
 
 
 static TSharedPtr<FSlateBorderBrush> GESLOutlineBrush_Tab = MakeShared<FSlateBorderBrush>(NAME_None, FMargin(2.f), FLinearColor::Gray);
+static TSharedPtr<FSlateBorderBrush> GESLOutlineBrush_ExpandableArea = MakeShared<FSlateBorderBrush>(NAME_None, FMargin(1.f), FLinearColor::Black);
 static FSlateIcon QuestionHelpIcon = FSlateIconFinder::FindIcon("MainFrame.VisitSearchForAnswersPage");
 	
 	
@@ -177,8 +178,6 @@ void SESLEditorEnhancedStaticLightingDashboard::Construct(const FArguments& InAr
 	----------------------------------------------------------------------------*/
 TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateDataTab(const FSpawnTabArgs& Args)
 {
-	static TSharedPtr<FSlateBorderBrush> OutlineBrush_LevelStats = MakeShared<FSlateBorderBrush>(NAME_None, FMargin(1.f), FLinearColor::Black);
-	
 	TSharedRef<SDockTab> DockTab = SNew(SDockTab)
 		.CanEverClose(false)
 		.ContentPadding(FMargin(2))
@@ -199,7 +198,7 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateDataTab(
 							.Padding(FMargin(5))
 							[
 								SNew(SBorder)
-									.BorderImage(OutlineBrush_LevelStats.Get())
+									.BorderImage(GESLOutlineBrush_ExpandableArea.Get())
 									[
 										SAssignNew(WorldLevelsList, SListView<ULevel*>)
 											.ListItemsSource(&LevelArrayCopy)
@@ -332,15 +331,15 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateActionsT
 										.HAlign(HAlign_Left)
 										[
 											SNew(SActionButton)
-												.Text(INVTEXT("Clear Latest Debug Draw Affecting Chain"))
+												.Text(INVTEXT("Clear Latest Debug Draw"))
 												.OnClicked_Lambda([this] ()
 												{
-													ClearLatestDebugDrawAffectingChain();
+													ClearLatestDebugDraw();
 													return FReply::Handled();
 												})
 												.IsEnabled_Lambda([this] ()
 												{
-													return StaticLightingSubsystem->IsLatestDebugDrawAffectingChainValid();
+													return StaticLightingSubsystem->IsLatestDebugDrawBatchIdValid();
 												})
 										]
 							]
@@ -358,49 +357,219 @@ TSharedRef<SDockTab> SESLEditorEnhancedStaticLightingDashboard::GenerateInvalida
 		[
 			SNew(SBorder)
 				.BorderImage(GESLOutlineBrush_Tab.Get())
+				.HAlign(HAlign_Fill)
+				.VAlign(VAlign_Fill)
 				[
-					SNew(SWrapBox)
-						.Orientation(Orient_Horizontal)
-						.InnerSlotPadding(FVector2D(2, 2))
-						.UseAllottedSize(true)
-						.HAlign(HAlign_Center)
-						+SWrapBox::Slot()
+					SNew(SVerticalBox)
+						+SVerticalBox::Slot()
 							.Padding(FMargin(5))
-							.HAlign(HAlign_Left)
+							.HAlign(HAlign_Center)
+							.AutoHeight()
 							[
-								SNew(SNegativeActionButton)
-									.Text(INVTEXT("Invalidate lighting for all levels"))
-									.ActionButtonStyle(EActionButtonStyle::Error)
+								SNew(STextBlock)
+									.Text(INVTEXT("Invalidation Actions"))
+										.ColorAndOpacity(FColor::Red)
+							]
+						+SVerticalBox::Slot()
+							.Padding(FMargin(5))
+							.HAlign(HAlign_Center)
+							.AutoHeight()
+							[
+								SNew(SSpacer)
+									.Size(FVector2D(2, 10))
+							]
+						+SVerticalBox::Slot()
+							.Padding(FMargin(5))
+							.HAlign(HAlign_Fill)
+							.AutoHeight()
+							[
+								SNew(SBorder)
+									.BorderImage(GESLOutlineBrush_ExpandableArea.Get())
+									[
+										SNew(SExpandableArea)
+											.InitiallyCollapsed(true)
+											.AllowAnimatedTransition(true)
+											.Padding(FMargin(5))
+											.HeaderContent()
+											[
+												SNew(STextBlock)
+													.Text(INVTEXT("Level"))
+													.ColorAndOpacity(FColor::White)
+													.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
+											]
+											.BodyContent()
+											[
+												SNew(SBorder)
+													[
+														SNew(SWrapBox)
+															.Orientation(Orient_Horizontal)
+															.InnerSlotPadding(FVector2D(2, 2))
+															.UseAllottedSize(true)
+															.HAlign(HAlign_Center)
+															+SWrapBox::Slot()
+																.Padding(FMargin(5))
+																.HAlign(HAlign_Left)
+																[
+																	SNew(SNegativeActionButton)
+																		.Text(INVTEXT("Invalidate lighting for all levels"))
+																		.ActionButtonStyle(EActionButtonStyle::Error)
+																		.OnClicked_Lambda([this] ()
+																		{
+																			InvalidateAllLevelsLightingBakedData();
+																			return FReply::Handled();
+																		})
+																]
+															+SWrapBox::Slot()
+																.Padding(FMargin(5))
+																.HAlign(HAlign_Left)
+																[
+																	SNew(SNegativeActionButton)
+																		.Text(INVTEXT("Invalidate lighting for visible levels"))
+																		.ActionButtonStyle(EActionButtonStyle::Error)
+																		.OnClicked_Lambda([this] ()
+																		{
+																			InvalidateAllVisibleLevelsLightingBakedData();
+																			return FReply::Handled();
+																		})
+																]
+															+SWrapBox::Slot()
+																.Padding(FMargin(5))
+																.HAlign(HAlign_Left)
+																[
+																	SNew(SNegativeActionButton)
+																		.Text(INVTEXT("Invalidate lighting for selected levels"))
+																		.ActionButtonStyle(EActionButtonStyle::Error)
+																		.OnClicked_Lambda([this] ()
+																		{
+																			InvalidateSelectedLevelsLightingBakedData();
+																			return FReply::Handled();
+																		})
+																]	
+													]
+											]
+									]
+							]
+						+SVerticalBox::Slot()
+							.Padding(FMargin(5))
+							.HAlign(HAlign_Fill)
+							.AutoHeight()
+							[
+								SNew(SBorder)
+									.BorderImage(GESLOutlineBrush_ExpandableArea.Get())
+									[
+										SNew(SExpandableArea)
+											.InitiallyCollapsed(true)
+											.AllowAnimatedTransition(true)
+											.Padding(FMargin(5))
+											.HeaderContent()
+											[
+												SNew(STextBlock)
+													.Text(INVTEXT("Light/Primitive Components"))
+													.ColorAndOpacity(FColor::White)
+													.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
+											]
+											.BodyContent()
+											[
+												SNew(SBorder)
+													[
+														SNew(SWrapBox)
+															.Orientation(Orient_Horizontal)
+															.InnerSlotPadding(FVector2D(2, 2))
+															.UseAllottedSize(true)
+															.HAlign(HAlign_Center)
+															+SWrapBox::Slot()
+																.Padding(FMargin(5))
+																.HAlign(HAlign_Left)
+																[
+																	SNew(SVerticalBox)
+																		+SVerticalBox::Slot()
+																			.VAlign(VAlign_Center)
+																			.AutoHeight()
+																			[
+																				SNew(SNegativeActionButton)
+																					.Text(INVTEXT("Invalidate affecting chain from selected lights"))
+																					.ActionButtonStyle(EActionButtonStyle::Error)
+																					.OnClicked_Lambda([this] ()
+																					{
+																						InvalidateAffectingChainFromSelectedLights();
+																						return FReply::Handled();
+																					})
+																			]
+																		+SVerticalBox::Slot()
+																			.HAlign(HAlign_Center)
+																			.AutoHeight()
+																			[
+																				SNew(SHorizontalBox)
+																					+SHorizontalBox::Slot()
+																						.AutoWidth()
+																						[
+																							SAssignNew(InvalidateAffectingChainFromSelectedLights_DebugDrawCheckBox, SCheckBox)
+																								.IsChecked(ECheckBoxState::Unchecked)
+																						]
+																					+SHorizontalBox::Slot()
+																						.AutoWidth()
+																						[
+																							SNew(STextBlock)
+																								.Text(INVTEXT("Debug draw invalidated components"))
+																						]
+																			]
+																]
+															+SWrapBox::Slot()
+																.Padding(FMargin(5))
+																.HAlign(HAlign_Left)
+																[
+																	SNew(SVerticalBox)
+																		+SVerticalBox::Slot()
+																			.VAlign(VAlign_Center)
+																			.AutoHeight()
+																			[
+																				SNew(SNegativeActionButton)
+																					.Text(INVTEXT("Invalidate affecting chain from selected primitives"))
+																					.ActionButtonStyle(EActionButtonStyle::Error)
+																					.OnClicked_Lambda([this] ()
+																					{
+																						InvalidateAffectingChainFromSelectedPrimitives();
+																						return FReply::Handled();
+																					})
+																			]
+																		+SVerticalBox::Slot()
+																			.HAlign(HAlign_Center)
+																			.AutoHeight()
+																			[
+																				SNew(SHorizontalBox)
+																					+SHorizontalBox::Slot()
+																						.AutoWidth()
+																						[
+																							SAssignNew(InvalidateAffectingChainFromSelectedPrimitives_DebugDrawCheckBox, SCheckBox)
+																								.IsChecked(ECheckBoxState::Unchecked)
+																						]
+																					+SHorizontalBox::Slot()
+																						.AutoWidth()
+																						[
+																							SNew(STextBlock)
+																								.Text(INVTEXT("Debug draw invalidated components"))
+																						]
+																			]
+																]
+															]
+											]
+									]
+							]
+						+SVerticalBox::Slot()
+							.Padding(FMargin(5))
+							.HAlign(HAlign_Center)
+							.AutoHeight()
+							[
+								SNew(SActionButton)
+									.Text(INVTEXT("Clear Latest Debug Draw"))
 									.OnClicked_Lambda([this] ()
 									{
-										InvalidateAllLevelsLightingBakedData();
+										ClearLatestDebugDraw();
 										return FReply::Handled();
 									})
-							]
-						+SWrapBox::Slot()
-							.Padding(FMargin(5))
-							.HAlign(HAlign_Left)
-							[
-								SNew(SNegativeActionButton)
-									.Text(INVTEXT("Invalidate lighting for visible levels"))
-									.ActionButtonStyle(EActionButtonStyle::Error)
-									.OnClicked_Lambda([this] ()
+									.IsEnabled_Lambda([this] ()
 									{
-										InvalidateAllVisibleLevelsLightingBakedData();
-										return FReply::Handled();
-									})
-							]
-						+SWrapBox::Slot()
-							.Padding(FMargin(5))
-							.HAlign(HAlign_Left)
-							[
-								SNew(SNegativeActionButton)
-									.Text(INVTEXT("Invalidate lighting for selected levels"))
-									.ActionButtonStyle(EActionButtonStyle::Error)
-									.OnClicked_Lambda([this] ()
-									{
-										InvalidateSelectedLevelsLightingBakedData();
-										return FReply::Handled();
+										return StaticLightingSubsystem->IsLatestDebugDrawBatchIdValid();
 									})
 							]
 				]
@@ -422,11 +591,14 @@ TSharedRef<ITableRow> SESLEditorEnhancedStaticLightingDashboard::GenerateGlobalW
 				LevelItem,
 				// header
 				SNew(STextBlock)
-				.ColorAndOpacity(FColor::White)
-				.Font(LevelItem->IsPersistentLevel() ? FCoreStyle::GetDefaultFontStyle("Bold", 12) : FStyleDefaults::GetFontInfo())
-				.Text(FText::FromString(ESL::Editor::Utils::LevelToSting(LevelItem))),
+					.ColorAndOpacity(FColor::White)
+					.Font(LevelItem->IsPersistentLevel() ? FCoreStyle::GetDefaultFontStyle("Bold", 12) : FStyleDefaults::GetFontInfo())
+					.Text(FText::FromString(ESL::Editor::Utils::LevelToSting(LevelItem))),
 				// body
-				SAssignNew(RootVerticalBoxWidget, SVerticalBox))
+				SNew(SBorder)
+					[
+						SAssignNew(RootVerticalBoxWidget, SVerticalBox)
+					])
 		];
 	
 	const bool bHasData = StaticLightingSubsystem->DoesLevelHaveLightingBakedData(LevelItem);
@@ -722,6 +894,16 @@ void SESLEditorEnhancedStaticLightingDashboard::InvalidateSelectedLevelsLighting
 	}
 }
 
+void SESLEditorEnhancedStaticLightingDashboard::InvalidateAffectingChainFromSelectedLights()
+{
+	StaticLightingSubsystem->InvalidateAffectingChainFromSelectedLights(InvalidateAffectingChainFromSelectedLights_DebugDrawCheckBox->IsChecked());
+}
+
+void SESLEditorEnhancedStaticLightingDashboard::InvalidateAffectingChainFromSelectedPrimitives()
+{
+	StaticLightingSubsystem->InvalidateAffectingChainFromSelectedPrimitives(InvalidateAffectingChainFromSelectedPrimitives_DebugDrawCheckBox->IsChecked());
+}
+
 void SESLEditorEnhancedStaticLightingDashboard::DebugDrawAffectingChain_FromSelectedLights()
 {
 	StaticLightingSubsystem->DebugDrawAffectingChain_FromSelectedLights(DebugDrawAffectingChainFromSelectedLights_AppendDrawCheckBox->IsChecked());
@@ -732,9 +914,9 @@ void SESLEditorEnhancedStaticLightingDashboard::DebugDrawAffectingChain_FromSele
 	StaticLightingSubsystem->DebugDrawAffectingChain_FromSelectedPrimitives(DebugDrawAffectingChainFromSelectedPrimitives_AppendDrawCheckBox->IsChecked());
 }
 
-void SESLEditorEnhancedStaticLightingDashboard::ClearLatestDebugDrawAffectingChain()
+void SESLEditorEnhancedStaticLightingDashboard::ClearLatestDebugDraw()
 {
-	StaticLightingSubsystem->ClearLatestDebugDrawAffectingChain();
+	StaticLightingSubsystem->ClearLatestDebugDraw();
 }
 
 	
@@ -937,7 +1119,7 @@ TSharedRef<SExpandableArea> SESLEditorEnhancedStaticLightingDashboard::GenerateW
 
 FMargin SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsEntry_EntryPadding(int32 Depth)
 {
-	return FMargin(18 * Depth, 0, 0, 0);
+	return FMargin(18 * Depth, 2, 2, 2);
 }
 
 TSharedRef<SWidget> SESLEditorEnhancedStaticLightingDashboard::GenerateWorldStatsTextBlock(const FString& TitleText, const FString& ValueText)

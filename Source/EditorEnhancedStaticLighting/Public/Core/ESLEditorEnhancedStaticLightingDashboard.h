@@ -32,6 +32,8 @@ protected:
 	TSharedPtr<SListView<ULevel*>> WorldLevelsList;
 	TSharedPtr<SCheckBox> DebugDrawAffectingChainFromSelectedLights_AppendDrawCheckBox;
 	TSharedPtr<SCheckBox> DebugDrawAffectingChainFromSelectedPrimitives_AppendDrawCheckBox;
+	TSharedPtr<SCheckBox> InvalidateAffectingChainFromSelectedLights_DebugDrawCheckBox;
+	TSharedPtr<SCheckBox> InvalidateAffectingChainFromSelectedPrimitives_DebugDrawCheckBox;
 	TSharedPtr<STextBlock> LightBuildRunningTextBlock;
 	TSharedPtr<SImage> LightBuildRunningImage;
 	
@@ -77,11 +79,16 @@ protected:
 	
 	void InvalidateSelectedLevelsLightingBakedData();
 	
+	void InvalidateAffectingChainFromSelectedLights();
+	
+	void InvalidateAffectingChainFromSelectedPrimitives();
+	
+	
 	void DebugDrawAffectingChain_FromSelectedLights();
 	
 	void DebugDrawAffectingChain_FromSelectedPrimitives();
 	
-	void ClearLatestDebugDrawAffectingChain();
+	void ClearLatestDebugDraw();
 	
 	
 	/*----------------------------------------------------------------------------

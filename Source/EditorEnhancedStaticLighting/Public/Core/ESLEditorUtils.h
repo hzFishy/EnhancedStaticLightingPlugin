@@ -34,5 +34,4 @@ namespace ESL::Editor::Utils
 	
 	
 	FLinearColor GetColorVariation();
-
 }
